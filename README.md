@@ -1,4 +1,9 @@
-# usher
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" alt="Usher" height="44">
+  </picture>
+</h1>
 
 [![CI](https://github.com/sdukea/usher/actions/workflows/ci.yml/badge.svg)](https://github.com/sdukea/usher/actions/workflows/ci.yml)
 
@@ -111,7 +116,7 @@ The run from the demo, as Inngest saw it:
 
 ## Running it for other people
 
-On your own computer, runs are saved as files and there are no limits. Set `DATABASE_URL` to a Postgres database and usher switches to a version that is safe to share:
+On your own computer, runs are saved as files and there are no limits. Set `DATABASE_URL` to a Postgres database and Usher switches to a version that is safe to share:
 
 - **Private history:** a cookie ties each run to the visitor who started it. Anyone else gets a `404`.
 - **Daily limits:** 20 questions per visitor and 90 in total, so a free model plan can't be used up by one person or run up a bill. Both can be changed in `.env.example`. Addresses are stored only as a hash that changes every day.
@@ -139,7 +144,7 @@ npm test
 
 ## Background
 
-usher began as an assignment in the FlyRank AI internship, in [fai-backend](https://github.com/sdukea/fai-backend/tree/main/be-09-ai-decision-flow). This is its own version from here on.
+Usher began as an assignment in the FlyRank AI internship, in [fai-backend](https://github.com/sdukea/fai-backend/tree/main/be-09-ai-decision-flow). This is its own version from here on.
 
 ## License
 

@@ -15,8 +15,8 @@ export function limits() {
 
 function describe(who: "visitor" | "everyone") {
   return who === "visitor"
-    ? "You have used all your questions for today. Come back tomorrow, or run usher on your own computer."
-    : "This demo has used all its free questions for today. Come back tomorrow, or run usher on your own computer.";
+    ? "You have used all your questions for today. Come back tomorrow, or run Usher on your own computer."
+    : "This demo has used all its free questions for today. Come back tomorrow, or run Usher on your own computer.";
 }
 
 export async function findLimit(client: string): Promise<string | null> {

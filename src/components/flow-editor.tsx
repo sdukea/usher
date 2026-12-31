@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FlowNodeView } from "@/components/flow-node";
+import { Logo } from "@/components/logo";
 import { RunPanel } from "@/components/run-panel";
 import { Button } from "@/components/ui/button";
 import { type FlowNode, isSameGraph, loadGraph, makeEdge, showRun, storeGraph, toFlow, toGraph } from "@/lib/flow";
@@ -225,7 +226,9 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-        <h1 className="mr-4 font-medium">usher</h1>
+        <h1 className="mr-4">
+          <Logo className="h-5 w-auto" />
+        </h1>
         <Button variant="outline" size="sm" disabled={active} onClick={() => addNode("question")}>
           Add question
         </Button>
