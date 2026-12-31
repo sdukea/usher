@@ -29,6 +29,18 @@ export function toFlow(graph: Graph): { nodes: FlowNode[]; edges: Edge[] } {
   };
 }
 
+export function withEntrance(flow: { nodes: FlowNode[]; edges: Edge[] }) {
+  const delay = new Map(flow.nodes.map((node, index) => [node.id, `${index * 140}ms`]));
+  return {
+    nodes: flow.nodes.map((node) => ({ ...node, className: "appear", style: { animationDelay: delay.get(node.id) } })),
+    edges: flow.edges.map((edge) => ({
+      ...edge,
+      className: "appear",
+      style: { ...edge.style, animationDelay: delay.get(edge.target) },
+    })),
+  };
+}
+
 export function toGraph(nodes: FlowNode[], edges: Edge[]): Graph {
   return {
     nodes: nodes.map((node) => ({

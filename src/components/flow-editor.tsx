@@ -19,10 +19,11 @@ import { FlowNodeView } from "@/components/flow-node";
 import { Logo } from "@/components/logo";
 import { RunPanel } from "@/components/run-panel";
 import { Button } from "@/components/ui/button";
-import { type FlowNode, isSameGraph, loadGraph, makeEdge, showRun, storeGraph, toFlow, toGraph } from "@/lib/flow";
+import { type FlowNode, isSameGraph, loadGraph, makeEdge, showRun, storeGraph, toFlow, toGraph, withEntrance } from "@/lib/flow";
 import { type Answer, canReach, exampleGraph, findProblem, type Graph, graphSchema } from "@/lib/graph";
 import { fromShareHash, isShareHash, toShareHash } from "@/lib/share";
 import { templates } from "@/lib/templates";
+import type { Drawing } from "@/lib/draw-flow";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 
 const POLL_MS = 400;
@@ -58,14 +59,19 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [error, setError] = useState<string | null>(startError);
   const [sending, setSending] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [drawn, setDrawn] = useState<Drawing | null>(null);
+  const [drawError, setDrawError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
 
   const graph = useMemo(() => toGraph(nodes, edges), [nodes, edges]);
   const active = run !== null && isActive(run);
-  const busy = sending || active;
+  const locked = active || drawing;
+  const busy = sending || locked;
+  const samples = templates.find((template) => template.id === templateId)?.messages ?? drawn?.messages ?? [];
   const shownRun = run && isSameGraph(run.graph, graph) ? run : null;
-  const shown = useMemo(() => showRun(nodes, edges, shownRun, active), [nodes, edges, shownRun, active]);
+  const shown = useMemo(() => showRun(nodes, edges, shownRun, locked), [nodes, edges, shownRun, locked]);
 
   useEffect(() => {
     if (!shared) storeGraph(graph);
@@ -152,12 +158,15 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
     ]);
   }
 
-  function replaceGraph(next: Graph) {
-    const flow = toFlow(next);
+  function replaceGraph(next: Graph, drawing: Drawing | null = null) {
+    const flow = drawing ? withEntrance(toFlow(next)) : toFlow(next);
     const template = findTemplate(next);
-    const isSample = templates.some((other) => other.messages.includes(message));
-    if (template && (isSample || message.trim() === "")) setMessage(template.messages[0]);
+    const nextSamples = template?.messages ?? drawing?.messages;
+    const isSample = samples.includes(message) || templates.some((other) => other.messages.includes(message));
+    if (nextSamples && (isSample || message.trim() === "")) setMessage(nextSamples[0] ?? "");
     setTemplateId(template?.id ?? null);
+    setDrawn(drawing);
+    setDrawError(null);
     if (shared) clearHash();
     setShared(false);
     setNodes(flow.nodes);
@@ -167,12 +176,34 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
     requestAnimationFrame(() => void fitView());
   }
 
+  function mayReplace() {
+    const saved = shared ? loadGraph() : graph;
+    if (!saved || findTemplate(saved) || (drawn && isSameGraph(saved, drawn.graph))) return true;
+    return window.confirm("Replace your own flow with this one?");
+  }
+
   function chooseTemplate(id: string) {
     const template = templates.find((template) => template.id === id);
-    if (!template || isSameGraph(template.graph, graph)) return;
-    const saved = shared ? loadGraph() : graph;
-    if (saved && !findTemplate(saved) && !window.confirm("Replace your own flow with this one?")) return;
+    if (!template || isSameGraph(template.graph, graph) || !mayReplace()) return;
     replaceGraph(template.graph);
+  }
+
+  async function draw(description: string) {
+    if (!mayReplace()) return;
+    setDrawError(null);
+    setDrawing(true);
+    try {
+      const next = await fetchJson<Drawing>("/api/flows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description }),
+      });
+      replaceGraph(next.graph, next);
+    } catch (cause) {
+      setDrawError(cause instanceof Error ? cause.message : "Something went wrong");
+    } finally {
+      setDrawing(false);
+    }
   }
 
   function keepShared() {
@@ -229,14 +260,14 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
         <h1 className="mr-4">
           <Logo className="h-5 w-auto" />
         </h1>
-        <Button variant="outline" size="sm" disabled={active} onClick={() => addNode("question")}>
+        <Button variant="outline" size="sm" disabled={locked} onClick={() => addNode("question")}>
           Add question
         </Button>
-        <Button variant="outline" size="sm" disabled={active} onClick={() => addNode("outcome")}>
+        <Button variant="outline" size="sm" disabled={locked} onClick={() => addNode("outcome")}>
           Add outcome
         </Button>
         <span className="ml-auto" />
-        <Button variant="ghost" size="sm" disabled={active} onClick={() => fileInput.current?.click()}>
+        <Button variant="ghost" size="sm" disabled={locked} onClick={() => fileInput.current?.click()}>
           Import
         </Button>
         <Button variant="ghost" size="sm" onClick={exportGraph}>
@@ -261,10 +292,10 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
       {shared && (
         <div className="flex flex-wrap items-center gap-2 border-b bg-muted px-4 py-2 text-sm">
           <p className="mr-auto">Someone shared this flow with you. Your changes are not saved unless you keep it.</p>
-          <Button variant="outline" size="sm" disabled={active} onClick={keepShared}>
+          <Button variant="outline" size="sm" disabled={locked} onClick={keepShared}>
             Keep this flow
           </Button>
-          <Button variant="ghost" size="sm" disabled={active} onClick={() => replaceGraph(loadGraph() ?? exampleGraph)}>
+          <Button variant="ghost" size="sm" disabled={locked} onClick={() => replaceGraph(loadGraph() ?? exampleGraph)}>
             Close
           </Button>
         </div>
@@ -279,8 +310,8 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             isValidConnection={isValidConnection}
-            nodesConnectable={!active}
-            deleteKeyCode={active ? null : ["Backspace", "Delete"]}
+            nodesConnectable={!locked}
+            deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
             forceColorMode="light"
             minZoom={0.3}
             fitView
@@ -293,12 +324,16 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
           hosted={hosted}
           message={message}
           templateId={templateId}
+          samples={samples}
+          drawing={drawing}
+          drawError={drawError}
           run={run}
           runs={runs}
           error={error}
           busy={busy}
           onMessage={setMessage}
           onTemplate={chooseTemplate}
+          onDraw={(description) => void draw(description)}
           onStart={startRun}
           onRetry={() => run && void send(() => fetchJson<Run>(`/api/runs/${run.id}/retry`, { method: "POST" }))}
           onOpen={(id) => void send(() => fetchJson<Run>(`/api/runs/${id}`))}

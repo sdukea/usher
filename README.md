@@ -7,7 +7,7 @@
 
 [![CI](https://github.com/sdukea/usher/actions/workflows/ci.yml/badge.svg)](https://github.com/sdukea/usher/actions/workflows/ci.yml)
 
-Draw a flow of yes/no questions, and let an LLM decide which path each message takes.
+Describe how you sort messages, get a flow of yes/no questions, and let an LLM decide which path each message takes.
 
 **Try it: https://usher-ten.vercel.app** (free demo with a daily limit)
 
@@ -19,6 +19,7 @@ An usher looks at your ticket and shows you to the right seat. This does the sam
 
 ## What it does
 
+- **Flows from a description:** write "Send cake orders to Maria, complaints to me and everything else to Tom", and AI draws the flow and writes sample messages to try
 - **Ready-made flows:** support, sales leads, refunds and bug reports, each with sample messages to try
 - **Visual editor:** add, connect and edit questions and outcomes, then import or export the flow as JSON
 - **Share links:** send anyone a copy of your flow
@@ -79,12 +80,13 @@ The request only checks the flow, saves the run and sends an event, so it answer
 |------|--------------|
 | `src/inngest/run-workflow.ts` | Walks the flow, one step per box |
 | `src/lib/ask-model.ts` | Calls the model and reads its YES or NO |
+| `src/lib/draw-flow.ts` | Turns a description into a flow |
 | `src/lib/graph.ts` | The flow format, its rules, and choosing the next box |
 | `src/lib/share.ts` | Packs a flow into a link and safely unpacks it |
 | `src/lib/templates.ts` | The ready-made flows and sample messages |
 | `src/lib/run-store.ts` | Saves each run, as a file or in Postgres |
 | `src/lib/limits.ts` | Daily limits and clean-up for a public version |
-| `src/app/api/` | Start, read, list and retry runs |
+| `src/app/api/` | Draw a flow, and start, read, list and retry runs |
 | `src/components/` | The canvas, the boxes and the side panel |
 
 The run from the demo, as Inngest saw it:
@@ -94,6 +96,8 @@ The run from the demo, as Inngest saw it:
 ## Design decisions
 
 **The model answers, the code decides.** The model can only say YES or NO, and the code picks the path. `yes.` and `**NO**` are accepted; "Yes, because…" and "maybe" are not. A bad answer is retried, never guessed.
+
+**The AI suggests a flow, the code builds it.** The model only returns a short list of checks: a question, where a YES goes, and whether it is urgent. The code puts urgent checks first, connects the boxes and places them, then applies the same rules as for a flow you draw by hand. The model also has to quote the words that say where everything else goes. If it can't, the last box is "Everything else", so messages don't quietly go to a place you never named.
 
 **Retry only what a retry can fix.** A timeout, a `429` or a `5xx` is tried again. A wrong key or an unknown model fails at once.
 
@@ -110,6 +114,8 @@ The run from the demo, as Inngest saw it:
 | Broken flow or empty message | `400` with the reason, nothing runs |
 | Model unreachable, too slow (30 s), `429` or `5xx` | Up to 3 attempts, then the run fails at that box |
 | Wrong key or unknown model | Fails at once |
+| The description has nothing to sort | `422` that asks for more, your flow stays |
+| The AI draws a broken flow | One more try, then `502`, your flow stays |
 | Inngest is not running | `503` that says how to start it |
 | Broken or cut-off share link | You see a message and your own flow |
 | A question has no path for its answer | The run ends and says which path is missing |
@@ -119,7 +125,7 @@ The run from the demo, as Inngest saw it:
 On your own computer, runs are saved as files and there are no limits. Set `DATABASE_URL` to a Postgres database and Usher switches to a version that is safe to share:
 
 - **Private history:** a cookie ties each run to the visitor who started it. Anyone else gets a `404`.
-- **Daily limits:** 20 questions per visitor and 90 in total, so a free model plan can't be used up by one person or run up a bill. Both can be changed in `.env.example`. Addresses are stored only as a hash that changes every day.
+- **Daily limits:** 20 questions per visitor and 90 in total, and drawing a flow counts as one question (two if it needs a second try), so a free model plan can't be used up by one person or run up a bill. Both can be changed in `.env.example`. Addresses are stored only as a hash that changes every day.
 - **Clean-up:** runs are deleted after 7 days, when the next run starts.
 
 The live demo runs on Vercel, with Neon for the database, Inngest Cloud for the jobs and Groq for the model, all on free plans. After the first deploy, register the app with Inngest once: `curl -X PUT https://your-site/api/inngest`.
@@ -132,11 +138,12 @@ The limit is counted in one database statement, so requests sent at the same mom
 npm test
 ```
 
-57 tests with a fake model, so they need neither Ollama nor Inngest. They cover the flow rules, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), and the privacy and limits above. The 5 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
+75 tests with a fake model, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), and the privacy and limits above. The 5 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
 
 ## Limitations
 
-- Wording and model matter. With `qwen3.5`, "How do I change my profile picture?" got a NO to "Is this a support request?". Try your own messages before you trust a flow.
+- Wording and model matter. Try your own messages before you trust a flow.
+- A drawn flow is a first draft. For a school office, the AI asked "Is the sender submitting a medical certificate or sick note?", so "Leo has a temperature so he won't be in today" got a NO. Read the questions and edit them.
 - There are no logins. Your history belongs to your browser, so clearing cookies loses it.
 - Visitors on the same network share one daily limit.
 - The browser asks for progress every 0.4 seconds, so a very fast step can finish before you see it say Running.

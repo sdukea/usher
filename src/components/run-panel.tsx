@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,16 +9,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 import { templates } from "@/lib/templates";
 
+const EXAMPLE = "I run a bakery. Send cake orders to Maria, complaints to me and everything else to Tom.";
+
 type Props = {
   hosted: boolean;
   message: string;
   templateId: string | null;
+  samples: string[];
+  drawing: boolean;
+  drawError: string | null;
   run: Run | null;
   runs: RunSummary[];
   error: string | null;
   busy: boolean;
   onMessage: (message: string) => void;
   onTemplate: (id: string) => void;
+  onDraw: (description: string) => void;
   onStart: () => void;
   onRetry: () => void;
   onOpen: (id: string) => void;
@@ -52,12 +58,16 @@ export function RunPanel({
   hosted,
   message,
   templateId,
+  samples,
+  drawing,
+  drawError,
   run,
   runs,
   error,
   busy,
   onMessage,
   onTemplate,
+  onDraw,
   onStart,
   onRetry,
   onOpen,
@@ -68,7 +78,7 @@ export function RunPanel({
     if (run?.id) log.current?.scrollIntoView({ block: "nearest" });
   }, [run?.id, run?.status, stepCount]);
 
-  const template = templates.find((template) => template.id === templateId);
+  const [description, setDescription] = useState("");
 
   return (
     <aside className="flex h-[62%] w-full shrink-0 flex-col gap-5 overflow-y-auto border-t p-4 md:h-auto md:w-80 md:border-t-0 md:border-l">
@@ -77,7 +87,42 @@ export function RunPanel({
           <strong className="font-medium">Sort messages with yes/no questions.</strong> AI answers each question, and
           the answers decide where the message goes.
         </p>
-        <h2 className="text-sm font-medium">1. Choose a flow</h2>
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onDraw(description);
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <Label htmlFor="description">1. Describe how you sort messages</Label>
+            <button
+              type="button"
+              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              onClick={() => setDescription(EXAMPLE)}
+            >
+              Example
+            </button>
+          </div>
+          <Textarea
+            id="description"
+            rows={3}
+            placeholder="What messages do you get, and where should each kind go?"
+            maxLength={1000}
+            required
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+          <Button type="submit" className="w-full" disabled={busy}>
+            {drawing ? "Drawing…" : "Draw my flow"}
+          </Button>
+          {drawError && (
+            <p role="alert" className="text-sm text-destructive">
+              {drawError}
+            </p>
+          )}
+        </form>
+        <h2 className="text-xs text-muted-foreground">Or start with a ready-made flow:</h2>
         <div className="grid grid-cols-2 gap-1.5">
           {templates.map(({ id, name }) => (
             <Button
@@ -93,7 +138,7 @@ export function RunPanel({
             </Button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">Or edit any box to make your own.</p>
+        <p className="text-xs text-muted-foreground">You can edit any box afterwards.</p>
       </section>
 
       <form
@@ -104,9 +149,9 @@ export function RunPanel({
         }}
       >
         <Label htmlFor="message">2. Choose or write a message</Label>
-        {template && (
+        {samples.length > 0 && (
           <ul className="space-y-1" aria-label="Sample messages">
-            {template.messages.map((sample) => (
+            {samples.map((sample) => (
               <li key={sample}>
                 <button
                   type="button"
@@ -130,12 +175,12 @@ export function RunPanel({
           onChange={(event) => onMessage(event.target.value)}
         />
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? "Running…" : "Run flow"}
+          {busy && !drawing ? "Running…" : "Run flow"}
         </Button>
         {hosted && (
           <p className="text-xs text-muted-foreground">
-            Free demo with a daily limit. Messages go to an AI provider and are deleted here after 7 days, so leave out
-            anything private.
+            Free demo with a daily limit. What you write goes to an AI provider, and runs are deleted here after 7 days,
+            so leave out anything private.
           </p>
         )}
         {error && (

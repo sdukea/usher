@@ -127,3 +127,19 @@
     @apply font-sans;
     }
 }
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.appear {
+  animation: appear 350ms ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appear {
+    animation: none;
+  }
+}
