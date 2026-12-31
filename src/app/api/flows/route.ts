@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
     let drawing: Drawing | null;
     try {
-      drawing = parseDrawing(reply);
+      drawing = parseDrawing(reply, body.data.description);
     } catch {
       continue;
     }

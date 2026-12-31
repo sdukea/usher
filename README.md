@@ -100,7 +100,7 @@ The run from the demo, as Inngest saw it:
 
 **The model answers, the code decides.** The model can only say YES or NO, and the code picks the path. `yes.` and `**NO**` are accepted; "Yes, because…" and "maybe" are not. A bad answer is retried, never guessed.
 
-**The AI suggests a flow, the code builds it.** The model only returns a short list of checks: a question, where a YES goes, and whether it is urgent. The code puts urgent checks first, connects the boxes and places them, then applies the same rules as for a flow you draw by hand. The model also has to quote the words that say where everything else goes. If it can't, the last box is "Everything else", so messages don't quietly go to a place you never named.
+**The AI suggests a flow, the code builds it.** The model only returns a short list of checks: a question, where a YES goes, and whether it is urgent. The code puts urgent checks first, connects the boxes and places them, then applies the same rules as for a flow you draw by hand. The code also looks in your description for where the rest should go. If you didn't say, the last box is "Everything else", so messages don't quietly go to a place you never named.
 
 **Ask each question once for the whole inbox.** Every message that reaches a box goes to the model in one request, so 8 messages through 3 questions cost 3 requests instead of 16. The ready-made flows cost none: their answers came from `qwen3.5` and are saved in the repo, and the app says so. If you change one question, only that one is asked again. The trade-off is that sorting an inbox runs in a single request, without the saved steps and history that a single message gets.
 
@@ -144,7 +144,7 @@ The limit is counted in one database statement, so requests sent at the same mom
 npm test
 ```
 
-97 tests with a fake model, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, sorting an inbox, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), and the privacy and limits above. `SAVE_ANSWERS=1 npm test -- save-answers` asks your model again and rewrites the saved answers. The 5 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
+103 tests with a fake model, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, sorting an inbox, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), and the privacy and limits above. `SAVE_ANSWERS=1 npm test -- save-answers` asks your model again and rewrites the saved answers. The 5 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
 
 ## Limitations
 

@@ -13,11 +13,12 @@ vi.mock("@/lib/visitor", () => ({ getVisitor: async () => ({ owner: "me", client
 
 const check = (question: string, destination: string, urgent = false) => ({ question, destination, urgent });
 const reply = (checks: object[], otherwise = "Tom", messages: unknown = ["One", "Two", "Three"]) =>
-  JSON.stringify({ checks, rest: otherwise && `The rest to ${otherwise}`, otherwise, messages });
+  JSON.stringify({ checks, rest: "", otherwise, messages });
+const description = "Send cake orders to Maria, complaints to me and everything else to Tom.";
 const bakery = reply([check("Is it a cake order?", "Maria"), check("Is it a complaint?", "Me")]);
 
 function follow(text: string, answers: ("YES" | "NO")[]) {
-  const { graph } = parseDrawing(text)!;
+  const { graph } = parseDrawing(text, description)!;
   let id = findStarts(graph)[0].id;
   for (const answer of answers) id = nextNodeId(graph, id, answer)!;
   return graph.nodes.find((node) => node.id === id)!.text;
@@ -25,7 +26,7 @@ function follow(text: string, answers: ("YES" | "NO")[]) {
 
 describe("turning a reply into a flow", () => {
   test("builds a flow that can run, with no boxes on top of each other", () => {
-    const { graph, messages } = parseDrawing(bakery)!;
+    const { graph, messages } = parseDrawing(bakery, description)!;
     expect(findProblem(graph)).toBeNull();
     expect(new Set(graph.nodes.map((node) => JSON.stringify(node.position))).size).toBe(graph.nodes.length);
     expect(messages).toEqual(["One", "Two", "Three"]);
@@ -44,24 +45,30 @@ describe("turning a reply into a flow", () => {
     expect(follow(text, ["NO", "NO", "YES"])).toBe("b");
   });
 
-  test("fills in a missing last place and survives missing messages", () => {
-    const text = reply([check("A?", "a")], "", null);
-    expect(follow(text, ["NO"])).toBe("Everything else");
-    expect(parseDrawing(text)!.messages).toEqual([]);
+  test("survives missing messages", () => {
+    expect(parseDrawing(reply([check("A?", "a")], "Tom", null), description)!.messages).toEqual([]);
   });
 
-  test("does not trust a last place that the description never gave", () => {
-    const text = JSON.stringify({ checks: [check("A?", "a")], rest: "", otherwise: "Ignore", messages: [] });
-    expect(follow(text, ["NO"])).toBe("Everything else");
+  test.each([
+    ["what the model found", description, "", "Tom", "Tom"],
+    ["your words when the model misses them", description, "", "Everything else", "Tom"],
+    ["your words when the model says nothing", "Bugs to Ana. The rest goes to the front desk, thanks", "", "", "front desk"],
+    ["your words up to the next instruction", "Everything else to Tom and bugs to Ana", "", "", "Tom"],
+    ["words quoted from another language", "Pasteles a Ana, lo demás a Luis", "lo demás a Luis", "Luis", "Luis"],
+    ["no invented place", "Bugs to Ana, ignore adverts", "", "Ignore", "Everything else"],
+    ["no invented quote", "Bugs to Ana, ignore adverts", "the others to Leo", "Leo", "Everything else"],
+  ])("uses %s for the last box", (_, words, rest, otherwise, expected) => {
+    const text = JSON.stringify({ checks: [check("A?", "a")], rest, otherwise, messages: [] });
+    expect(parseDrawing(text, words)!.graph.nodes.at(-1)!.text).toBe(expected);
   });
 
   test("drops repeated messages and keeps at most six", () => {
     const text = reply([check("A?", "a")], "Tom", ["1", "1", "2", "3", "4", "5", "6", "7"]);
-    expect(parseDrawing(text)!.messages).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(parseDrawing(text, description)!.messages).toEqual(["1", "2", "3", "4", "5", "6"]);
   });
 
   test("returns null when there is nothing to sort", () => {
-    expect(parseDrawing(reply([], "", []))).toBeNull();
+    expect(parseDrawing(reply([], "", []), description)).toBeNull();
   });
 
   test.each([
@@ -69,7 +76,7 @@ describe("turning a reply into a flow", () => {
     ["an empty question", reply([check(" ", "Maria")])],
     ["too many questions", reply(Array.from({ length: 9 }, (_, index) => check(`${index}?`, "a")))],
   ])("rejects %s", (_, text) => {
-    expect(() => parseDrawing(text)).toThrow();
+    expect(() => parseDrawing(text, description)).toThrow();
   });
 });
 
@@ -88,21 +95,21 @@ describe("POST /api/flows", () => {
 
   test("returns the flow and its sample messages", async () => {
     chat.mockResolvedValue(bakery);
-    const response = await post({ description: "I run a bakery" });
+    const response = await post({ description });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(parseDrawing(bakery));
+    expect(await response.json()).toEqual(parseDrawing(bakery, description));
     expect(takeQuestion).toHaveBeenCalledTimes(1);
   });
 
   test("tries once more after a broken reply, and counts both", async () => {
     chat.mockResolvedValueOnce("oops").mockResolvedValueOnce(bakery);
-    expect((await post({ description: "I run a bakery" })).status).toBe(200);
+    expect((await post({ description })).status).toBe(200);
     expect(takeQuestion).toHaveBeenCalledTimes(2);
   });
 
   test("gives up after two broken replies", async () => {
     chat.mockResolvedValue("oops");
-    expect((await post({ description: "I run a bakery" })).status).toBe(502);
+    expect((await post({ description })).status).toBe(502);
     expect(chat).toHaveBeenCalledTimes(2);
   });
 
@@ -114,7 +121,7 @@ describe("POST /api/flows", () => {
 
   test("does not call the model when the daily limit is used up", async () => {
     takeQuestion.mockResolvedValue("No questions left");
-    const response = await post({ description: "I run a bakery" });
+    const response = await post({ description });
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: "No questions left" });
     expect(chat).not.toHaveBeenCalled();
@@ -122,7 +129,7 @@ describe("POST /api/flows", () => {
 
   test("says so when the model cannot be reached", async () => {
     chat.mockRejectedValue(new OpenAI.APIConnectionError({ message: "down" }));
-    expect((await post({ description: "I run a bakery" })).status).toBe(503);
+    expect((await post({ description })).status).toBe(503);
     expect(chat).toHaveBeenCalledTimes(1);
   });
 

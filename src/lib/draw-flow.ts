@@ -6,6 +6,9 @@ import { findProblem, type Graph } from "@/lib/graph";
 const MAX_QUESTIONS = 8;
 const BOX_GAP = 250;
 const ROW_GAP = 235;
+const NO_PLACE = "Everything else";
+const REST = /\b(?:(?:everything|anything|everyone|anyone) else|the rest|all others?)\b/i;
+const REST_TO = new RegExp(`${REST.source}\\s+(?:goes?\\s+)?to\\s+(?:the\\s+)?(.{1,60}?)(?=\\s+and\\b|[.,;\\n]|$)`, "i");
 
 const SYSTEM_PROMPT = `You turn a description of how to sort messages into a list of yes/no checks.
 You receive a JSON object with "description": what messages arrive and where each kind should go.
@@ -65,17 +68,24 @@ function build(checks: { question: string; destination: string }[], otherwise: s
   graph.nodes.push({
     id: "otherwise",
     type: "outcome",
-    text: otherwise || "Everything else",
+    text: otherwise,
     position: { x: (last * BOX_GAP) / 2, y: last * ROW_GAP },
   });
   return graph;
 }
 
-export function parseDrawing(reply: string): Drawing | null {
+function findLastPlace(description: string, rest: string, otherwise: string): string {
+  const quoted = rest !== "" && description.toLowerCase().includes(rest.toLowerCase());
+  if (!quoted && !REST.test(description)) return NO_PLACE;
+  if (otherwise && otherwise.toLowerCase() !== NO_PLACE.toLowerCase()) return otherwise;
+  return description.match(REST_TO)?.[1].trim() ?? NO_PLACE;
+}
+
+export function parseDrawing(reply: string, description: string): Drawing | null {
   const { checks, rest, otherwise, messages } = drawingSchema.parse(JSON.parse(reply));
   if (checks.length === 0) return null;
   const urgentFirst = [...checks.filter((check) => check.urgent), ...checks.filter((check) => !check.urgent)];
-  const graph = build(urgentFirst, rest ? otherwise : "");
+  const graph = build(urgentFirst, findLastPlace(description, rest, otherwise));
   const problem = findProblem(graph);
   if (problem) throw new Error(problem);
   return { graph, messages: [...new Set(messages)].slice(0, 6) };
