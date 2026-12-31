@@ -59,5 +59,5 @@ describe("share links", () => {
 
 test.each(templates)("the $name flow is ready to run", ({ graph, messages }) => {
   expect(findProblem(graph)).toBeNull();
-  expect(messages).toHaveLength(3);
+  expect(messages).toHaveLength(8);
 });

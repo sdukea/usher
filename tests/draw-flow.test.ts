@@ -55,6 +55,11 @@ describe("turning a reply into a flow", () => {
     expect(follow(text, ["NO"])).toBe("Everything else");
   });
 
+  test("drops repeated messages and keeps at most six", () => {
+    const text = reply([check("A?", "a")], "Tom", ["1", "1", "2", "3", "4", "5", "6", "7"]);
+    expect(parseDrawing(text)!.messages).toEqual(["1", "2", "3", "4", "5", "6"]);
+  });
+
   test("returns null when there is nothing to sort", () => {
     expect(parseDrawing(reply([], "", []))).toBeNull();
   });

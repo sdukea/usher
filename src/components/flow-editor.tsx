@@ -15,11 +15,29 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { FlowEdgeView } from "@/components/flow-edge";
 import { FlowNodeView } from "@/components/flow-node";
 import { Logo } from "@/components/logo";
 import { RunPanel } from "@/components/run-panel";
 import { Button } from "@/components/ui/button";
-import { type FlowNode, isSameGraph, loadGraph, makeEdge, showRun, storeGraph, toFlow, toGraph, withEntrance } from "@/lib/flow";
+import {
+  type FlowNode,
+  hasArrived,
+  isSameGraph,
+  loadGraph,
+  loadMessages,
+  makeEdge,
+  showRun,
+  showSort,
+  type Sort,
+  sortDuration,
+  storeGraph,
+  storeMessages,
+  toFlow,
+  toGraph,
+  toSteps,
+  withEntrance,
+} from "@/lib/flow";
 import { type Answer, canReach, exampleGraph, findProblem, type Graph, graphSchema } from "@/lib/graph";
 import { fromShareHash, isShareHash, toShareHash } from "@/lib/share";
 import { templates } from "@/lib/templates";
@@ -27,6 +45,8 @@ import type { Drawing } from "@/lib/draw-flow";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 
 const POLL_MS = 400;
+const TICK_MS = 100;
+const edgeTypes = { default: FlowEdgeView };
 const nodeTypes = { question: FlowNodeView, outcome: FlowNodeView };
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
@@ -52,7 +72,15 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
   const [shared, setShared] = useState(sharedGraph !== null);
   const [copied, setCopied] = useState(false);
   const [templateId, setTemplateId] = useState(() => findTemplate(startGraph)?.id ?? null);
-  const [message, setMessage] = useState(() => findTemplate(startGraph)?.messages[0] ?? "");
+  const [samples, setSamples] = useState(
+    () => findTemplate(startGraph)?.messages ?? (sharedGraph === null ? loadMessages() : []),
+  );
+  const [message, setMessage] = useState(samples[0] ?? "");
+  const [sort, setSort] = useState<Sort | null>(null);
+  const [sorting, setSorting] = useState(false);
+  const [sortError, setSortError] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(start.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(start.edges);
   const [run, setRun] = useState<Run | null>(null);
@@ -67,15 +95,39 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
 
   const graph = useMemo(() => toGraph(nodes, edges), [nodes, edges]);
   const active = run !== null && isActive(run);
-  const locked = active || drawing;
+  const shownSort = sort && isSameGraph(sort.graph, graph) ? sort : null;
+  const moving = shownSort !== null && elapsed < sortDuration(shownSort.messages);
+  const locked = active || drawing || sorting || moving;
   const busy = sending || locked;
-  const samples = templates.find((template) => template.id === templateId)?.messages ?? drawn?.messages ?? [];
   const shownRun = run && isSameGraph(run.graph, graph) ? run : null;
-  const shown = useMemo(() => showRun(nodes, edges, shownRun, locked), [nodes, edges, shownRun, locked]);
+  const pickedMessage = shownSort?.messages.find((item) => item.message === picked);
+  const shown = useMemo(() => {
+    if (shownRun) return showRun(nodes, edges, shownRun.steps, locked);
+    if (shownSort && pickedMessage) return showRun(nodes, edges, toSteps(shownSort.graph, pickedMessage), locked);
+    if (shownSort) return showSort(nodes, edges, shownSort, elapsed, locked);
+    return showRun(nodes, edges, null, locked);
+  }, [nodes, edges, shownRun, shownSort, pickedMessage, elapsed, locked]);
+  const places = new Map(
+    shownSort?.messages
+      .filter((_, index) => hasArrived(shownSort.messages, index, elapsed))
+      .map((item) => [item.message, item.outcome ?? "No path"]),
+  );
 
   useEffect(() => {
     if (!shared) storeGraph(graph);
   }, [graph, shared]);
+
+  useEffect(() => {
+    if (!shared) storeMessages(samples);
+  }, [samples, shared]);
+
+  const sortId = sort?.id;
+  useEffect(() => {
+    if (!moving) return;
+    const start = performance.now();
+    const timer = setInterval(() => setElapsed(performance.now() - start), TICK_MS);
+    return () => clearInterval(timer);
+  }, [sortId, moving]);
 
   useEffect(() => {
     if (!copied) return;
@@ -136,6 +188,40 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
     );
   }
 
+  async function sortAll() {
+    const problem = findProblem(graph);
+    if (problem) {
+      setSortError(problem);
+      return;
+    }
+    setSortError(null);
+    setSorting(true);
+    setSort(null);
+    setRun(null);
+    setPicked(null);
+    try {
+      const result = await fetchJson<Omit<Sort, "id" | "graph">>("/api/inbox", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ graph, messages: samples }),
+      });
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setElapsed(still ? sortDuration(result.messages) : 0);
+      setSort({ ...result, id: Date.now(), graph });
+    } catch (cause) {
+      setSortError(cause instanceof Error ? cause.message : "Something went wrong");
+    } finally {
+      setSorting(false);
+    }
+  }
+
+  function pick(sample: string) {
+    setMessage(sample);
+    if (!shownSort) return;
+    setRun(null);
+    setPicked(!shownRun && picked === sample ? null : sample);
+  }
+
   const onConnect = useCallback(
     ({ source, target, sourceHandle }: Connection) => {
       const edge = makeEdge(source, target, sourceHandle as Answer);
@@ -158,12 +244,15 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
     ]);
   }
 
-  function replaceGraph(next: Graph, drawing: Drawing | null = null) {
+  function replaceGraph(next: Graph, drawing: Drawing | null = null, messages: string[] = []) {
     const flow = drawing ? withEntrance(toFlow(next)) : toFlow(next);
     const template = findTemplate(next);
-    const nextSamples = template?.messages ?? drawing?.messages;
+    const nextSamples = template?.messages ?? drawing?.messages ?? messages;
     const isSample = samples.includes(message) || templates.some((other) => other.messages.includes(message));
-    if (nextSamples && (isSample || message.trim() === "")) setMessage(nextSamples[0] ?? "");
+    if (nextSamples.length > 0 && (isSample || message.trim() === "")) setMessage(nextSamples[0]);
+    setSamples(nextSamples);
+    setSort(null);
+    setSortError(null);
     setTemplateId(template?.id ?? null);
     setDrawn(drawing);
     setDrawError(null);
@@ -295,7 +384,7 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
           <Button variant="outline" size="sm" disabled={locked} onClick={keepShared}>
             Keep this flow
           </Button>
-          <Button variant="ghost" size="sm" disabled={locked} onClick={() => replaceGraph(loadGraph() ?? exampleGraph)}>
+          <Button variant="ghost" size="sm" disabled={locked} onClick={() => replaceGraph(loadGraph() ?? exampleGraph, null, loadMessages())}>
             Close
           </Button>
         </div>
@@ -306,6 +395,7 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
             nodes={shown.nodes}
             edges={shown.edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
@@ -327,11 +417,18 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
           samples={samples}
           drawing={drawing}
           drawError={drawError}
+          places={places}
+          picked={shownRun ? null : picked}
+          sorting={sorting || moving}
+          sorted={shownSort && !moving ? shownSort : null}
+          sortError={sortError}
           run={run}
           runs={runs}
           error={error}
           busy={busy}
           onMessage={setMessage}
+          onSort={() => void sortAll()}
+          onPick={pick}
           onTemplate={chooseTemplate}
           onDraw={(description) => void draw(description)}
           onStart={startRun}

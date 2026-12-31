@@ -24,7 +24,7 @@ const LABELS: Record<RunStep["status"], string> = {
 
 export function FlowNodeView({ id, type, data, selected }: NodeProps<FlowNode>) {
   const { updateNodeData } = useReactFlow<FlowNode>();
-  const { step, order, locked, text } = data;
+  const { step, order, count, locked, text } = data;
   const isQuestion = type === "question";
 
   return (
@@ -33,6 +33,7 @@ export function FlowNodeView({ id, type, data, selected }: NodeProps<FlowNode>) 
         "w-56 rounded-lg border bg-card p-3 text-card-foreground shadow-sm",
         selected && "border-foreground",
         step && BORDERS[step.status],
+        !isQuestion && Boolean(count) && BORDERS.done,
       )}
     >
       <Handle type="target" position={Position.Top} className="size-3!" />
@@ -42,6 +43,7 @@ export function FlowNodeView({ id, type, data, selected }: NodeProps<FlowNode>) 
           {isQuestion ? "Question" : "Outcome"}
         </span>
         {step && <Badge variant="secondary">{step.answer ?? LABELS[step.status]}</Badge>}
+        {!step && count !== undefined && <Badge variant="secondary">{count}</Badge>}
       </div>
       <Textarea
         aria-label={isQuestion ? "Question" : "Outcome"}

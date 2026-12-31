@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { Sort } from "@/lib/flow";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 import { templates } from "@/lib/templates";
 
@@ -18,6 +19,11 @@ type Props = {
   samples: string[];
   drawing: boolean;
   drawError: string | null;
+  places: Map<string, string>;
+  picked: string | null;
+  sorting: boolean;
+  sorted: Sort | null;
+  sortError: string | null;
   run: Run | null;
   runs: RunSummary[];
   error: string | null;
@@ -25,6 +31,8 @@ type Props = {
   onMessage: (message: string) => void;
   onTemplate: (id: string) => void;
   onDraw: (description: string) => void;
+  onSort: () => void;
+  onPick: (message: string) => void;
   onStart: () => void;
   onRetry: () => void;
   onOpen: (id: string) => void;
@@ -61,6 +69,11 @@ export function RunPanel({
   samples,
   drawing,
   drawError,
+  places,
+  picked,
+  sorting,
+  sorted,
+  sortError,
   run,
   runs,
   error,
@@ -68,6 +81,8 @@ export function RunPanel({
   onMessage,
   onTemplate,
   onDraw,
+  onSort,
+  onPick,
   onStart,
   onRetry,
   onOpen,
@@ -141,6 +156,48 @@ export function RunPanel({
         <p className="text-xs text-muted-foreground">You can edit any box afterwards.</p>
       </section>
 
+      {samples.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-medium">2. Sort the inbox</h2>
+          <Button className="w-full" disabled={busy} onClick={onSort}>
+            {sorting ? "Sorting…" : `Sort all ${samples.length} messages`}
+          </Button>
+          {sortError && (
+            <p role="alert" className="text-sm text-destructive">
+              {sortError}
+            </p>
+          )}
+          <ul className="space-y-1" aria-label="Inbox">
+            {samples.map((sample) => (
+              <li key={sample}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted aria-pressed:bg-muted aria-pressed:text-foreground"
+                  aria-pressed={sample === (sorted ? picked : message)}
+                  disabled={sorting}
+                  onClick={() => onPick(sample)}
+                >
+                  <span className="min-w-0 flex-1 truncate">{sample}</span>
+                  {places.has(sample) && (
+                    <Badge variant="secondary" className="appear max-w-[45%] shrink-0">
+                      <span className="truncate">{places.get(sample)}</span>
+                    </Badge>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {sorted && (
+            <p className="text-xs text-muted-foreground" role="status">
+              Click a message to see its path.{" "}
+              {sorted.questionsUsed === 0
+                ? "These are saved AI answers, so sorting was free."
+                : hosted && `Sorting used ${sorted.questionsUsed} of your daily questions.`}
+            </p>
+          )}
+        </section>
+      )}
+
       <form
         className="space-y-2"
         onSubmit={(event) => {
@@ -148,23 +205,7 @@ export function RunPanel({
           onStart();
         }}
       >
-        <Label htmlFor="message">2. Choose or write a message</Label>
-        {samples.length > 0 && (
-          <ul className="space-y-1" aria-label="Sample messages">
-            {samples.map((sample) => (
-              <li key={sample}>
-                <button
-                  type="button"
-                  className="w-full truncate rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted aria-pressed:bg-muted aria-pressed:text-foreground"
-                  aria-pressed={sample === message}
-                  onClick={() => onMessage(sample)}
-                >
-                  {sample}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Label htmlFor="message">{samples.length > 0 ? "3. Try your own message" : "2. Write a message"}</Label>
         <Textarea
           id="message"
           rows={3}
@@ -174,8 +215,8 @@ export function RunPanel({
           value={message}
           onChange={(event) => onMessage(event.target.value)}
         />
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy && !drawing ? "Running…" : "Run flow"}
+        <Button type="submit" variant={samples.length > 0 ? "outline" : "default"} className="w-full" disabled={busy}>
+          {busy && !drawing && !sorting ? "Running…" : "Run flow"}
         </Button>
         {hosted && (
           <p className="text-xs text-muted-foreground">

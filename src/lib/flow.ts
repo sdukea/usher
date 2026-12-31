@@ -1,12 +1,19 @@
 import { type Edge, MarkerType, type Node } from "@xyflow/react";
+import { z } from "zod";
 
 import { type Answer, type Graph, graphSchema } from "@/lib/graph";
-import type { Run, RunStep } from "@/lib/run-types";
+import type { RunStep } from "@/lib/run-types";
+import type { SortedMessage } from "@/lib/sort-inbox";
 
-export type FlowNodeData = { text: string; step?: RunStep; order?: number; locked?: boolean };
+export type FlowNodeData = { text: string; step?: RunStep; order?: number; count?: number; locked?: boolean };
 export type FlowNode = Node<FlowNodeData, "question" | "outcome">;
+export type FlowEdge = Edge<{ travellers?: { key: string; delay: number }[] }>;
+export type Sort = { id: number; graph: Graph; messages: SortedMessage[]; questionsUsed: number };
 
 const STORAGE_KEY = "usher";
+const MESSAGES_KEY = "usher-messages";
+const START_GAP_MS = 300;
+export const TRAVEL_MS = 700;
 const COLORS: Record<Answer, string> = { YES: "#15803d", NO: "#b91c1c" };
 
 export function makeEdge(source: string, target: string, answer: Answer): Edge {
@@ -66,8 +73,8 @@ export function isSameGraph(a: Graph, b: Graph): boolean {
   return describe(a) === describe(b);
 }
 
-export function showRun(nodes: FlowNode[], edges: Edge[], run: Run | null, locked: boolean) {
-  const steps = new Map(run?.steps.map((step, index) => [step.nodeId, { step, order: index + 1 }]));
+export function showRun(nodes: FlowNode[], edges: Edge[], path: RunStep[] | null, locked: boolean) {
+  const steps = new Map(path?.map((step, index) => [step.nodeId, { step, order: index + 1 }]));
   return {
     nodes: nodes.map((node) => ({ ...node, data: { ...node.data, ...steps.get(node.id), locked } })),
     edges: edges.map((edge) => {
@@ -76,9 +83,58 @@ export function showRun(nodes: FlowNode[], edges: Edge[], run: Run | null, locke
       return {
         ...edge,
         animated: taken && (target === "running" || target === "retrying"),
-        style: { ...edge.style, strokeWidth: taken ? 3 : 1.5, opacity: run && !taken ? 0.35 : 1 },
+        style: { ...edge.style, strokeWidth: taken ? 3 : 1.5, opacity: path && !taken ? 0.35 : 1 },
       };
     }),
+  };
+}
+
+function arrival(index: number, step: number) {
+  return index * START_GAP_MS + step * TRAVEL_MS;
+}
+
+export function sortDuration(messages: SortedMessage[]) {
+  return Math.max(...messages.map(({ path }, index) => arrival(index, path.length - 1)));
+}
+
+export function hasArrived(messages: SortedMessage[], index: number, elapsed: number) {
+  return arrival(index, messages[index].path.length - 1) <= elapsed;
+}
+
+export function toSteps(graph: Graph, { path }: SortedMessage): RunStep[] {
+  return path.map(({ nodeId, answer }) => ({
+    nodeId,
+    text: graph.nodes.find((node) => node.id === nodeId)?.text ?? "",
+    status: "done",
+    attempts: 1,
+    answer,
+    error: null,
+    startedAt: "",
+    finishedAt: "",
+  }));
+}
+
+export function showSort(nodes: FlowNode[], edges: Edge[], sort: Sort, elapsed: number, locked: boolean) {
+  const counts = new Map<string, number>();
+  const travellers = new Map<string, { key: string; delay: number }[]>();
+  const passed = new Map<string, number>();
+  sort.messages.forEach(({ path }, index) => {
+    path.forEach(({ nodeId, answer }, step) => {
+      if (arrival(index, step) <= elapsed) counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1);
+      if (!answer || step === path.length - 1) return;
+      const edgeId = `${nodeId}-${answer}`;
+      const delay = arrival(index, step);
+      travellers.set(edgeId, [...(travellers.get(edgeId) ?? []), { key: `${sort.id}-${index}`, delay }]);
+      if (delay <= elapsed) passed.set(edgeId, (passed.get(edgeId) ?? 0) + 1);
+    });
+  });
+  return {
+    nodes: nodes.map((node) => ({ ...node, data: { ...node.data, count: counts.get(node.id) ?? 0, locked } })),
+    edges: edges.map((edge) => ({
+      ...edge,
+      data: { travellers: travellers.get(edge.id) },
+      style: { ...edge.style, strokeWidth: 1.5 + (passed.get(edge.id) ?? 0) * 0.4 },
+    })),
   };
 }
 
@@ -92,4 +148,16 @@ export function loadGraph(): Graph | null {
 
 export function storeGraph(graph: Graph) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(graph));
+}
+
+export function loadMessages(): string[] {
+  try {
+    return z.array(z.string()).parse(JSON.parse(localStorage.getItem(MESSAGES_KEY) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+export function storeMessages(messages: string[]) {
+  localStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
 }

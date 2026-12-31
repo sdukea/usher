@@ -1,0 +1,90 @@
+{
+  "Does the sender need help using our product?": {
+    "Hi, the app keeps logging me out and I can't finish my report. Please help!": "YES",
+    "Could you help me change my profile picture? No rush.": "YES",
+    "We'd like to buy 20 licences. What does it cost?": "NO",
+    "I can't open any of my files and my deadline is at 5pm.": "YES",
+    "Can you show me how to share a file with my team?": "YES",
+    "Do you have a plan for schools? We want to sign up 200 students.": "NO",
+    "You have won a free cruise! Click here to claim it.": "NO",
+    "Thanks for the lovely chat at the conference yesterday.": "NO"
+  },
+  "Does the sender want to buy something?": {
+    "We'd like to buy 20 licences. What does it cost?": "YES",
+    "Do you have a plan for schools? We want to sign up 200 students.": "YES",
+    "You have won a free cruise! Click here to claim it.": "NO",
+    "Thanks for the lovely chat at the conference yesterday.": "NO"
+  },
+  "Does the customer say they cannot get their work done?": {
+    "Hi, the app keeps logging me out and I can't finish my report. Please help!": "YES",
+    "Could you help me change my profile picture? No rush.": "NO",
+    "I can't open any of my files and my deadline is at 5pm.": "YES",
+    "Can you show me how to share a file with my team?": "NO"
+  },
+  "Is the sender interested in buying from us?": {
+    "We need a new booking system by March and have $5,000 set aside. Can we talk?": "YES",
+    "Your product looks great. Could you send me your prices?": "YES",
+    "Our agency can get you to the top of Google. Want a free quote?": "NO",
+    "We want to start next month. Our budget is about $800.": "YES",
+    "How much would it cost for a team of 12?": "YES",
+    "I sell office chairs. Shall I send you our catalogue?": "NO",
+    "Are you hiring designers at the moment?": "NO",
+    "Do you offer a free trial? We're thinking about switching to you.": "YES"
+  },
+  "Are they trying to sell us something?": {
+    "Our agency can get you to the top of Google. Want a free quote?": "YES",
+    "I sell office chairs. Shall I send you our catalogue?": "YES",
+    "Are you hiring designers at the moment?": "NO"
+  },
+  "Do they mention a budget or a deadline?": {
+    "We need a new booking system by March and have $5,000 set aside. Can we talk?": "YES",
+    "Your product looks great. Could you send me your prices?": "NO",
+    "We want to start next month. Our budget is about $800.": "YES",
+    "How much would it cost for a team of 12?": "NO",
+    "Do you offer a free trial? We're thinking about switching to you.": "NO"
+  },
+  "Is the customer asking for their money back?": {
+    "The mug arrived in pieces. I'd like a refund, please.": "YES",
+    "I changed my mind about the jacket. Can I get my money back?": "YES",
+    "I ordered last Monday. When will my parcel get here?": "NO",
+    "You sent me a blue lamp but I ordered green. Please refund me.": "YES",
+    "It has been three weeks and nothing came. I want my money back.": "YES",
+    "The tracking page hasn't changed for four days. Where is my order?": "NO",
+    "Do these boots come in a size 43?": "NO",
+    "I'd like to return this scarf for a refund. It just isn't my style.": "YES"
+  },
+  "Are they asking where their order is?": {
+    "I ordered last Monday. When will my parcel get here?": "YES",
+    "The tracking page hasn't changed for four days. Where is my order?": "YES",
+    "Do these boots come in a size 43?": "NO"
+  },
+  "Do they say the item was damaged, wrong or never arrived?": {
+    "The mug arrived in pieces. I'd like a refund, please.": "YES",
+    "I changed my mind about the jacket. Can I get my money back?": "NO",
+    "You sent me a blue lamp but I ordered green. Please refund me.": "YES",
+    "It has been three weeks and nothing came. I want my money back.": "YES",
+    "I'd like to return this scarf for a refund. It just isn't my style.": "NO"
+  },
+  "Is the sender reporting a problem with the product?": {
+    "After today's update all our saved projects are gone!": "YES",
+    "The save button is slightly cut off on my phone.": "YES",
+    "It would be great if you added a dark mode.": "NO",
+    "Nobody in our office can log in since this morning.": "YES",
+    "The date shows up in the wrong format on the invoice page.": "YES",
+    "Could you add a way to export to Excel?": "NO",
+    "Just wanted to say the new design looks great!": "NO",
+    "The search box is slow when I type fast.": "YES"
+  },
+  "Does it ask for a new feature?": {
+    "It would be great if you added a dark mode.": "YES",
+    "Could you add a way to export to Excel?": "YES",
+    "Just wanted to say the new design looks great!": "NO"
+  },
+  "Does it say that data was lost or that nobody can use the product?": {
+    "After today's update all our saved projects are gone!": "YES",
+    "The save button is slightly cut off on my phone.": "NO",
+    "Nobody in our office can log in since this morning.": "YES",
+    "The date shows up in the wrong format on the invoice page.": "NO",
+    "The search box is slow when I type fast.": "NO"
+  }
+}
