@@ -1,20 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
+import { templates } from "@/lib/templates";
 
 type Props = {
   hosted: boolean;
+  message: string;
+  templateId: string | null;
   run: Run | null;
   runs: RunSummary[];
   error: string | null;
   busy: boolean;
-  onStart: (message: string) => void;
+  onMessage: (message: string) => void;
+  onTemplate: (id: string) => void;
+  onStart: () => void;
   onRetry: () => void;
   onOpen: (id: string) => void;
 };
@@ -43,26 +48,86 @@ function RunLog({ run }: { run: Run }) {
   );
 }
 
-export function RunPanel({ hosted, run, runs, error, busy, onStart, onRetry, onOpen }: Props) {
-  const [message, setMessage] = useState("Hi, the app keeps logging me out and I can't finish my report. Please help!");
+export function RunPanel({
+  hosted,
+  message,
+  templateId,
+  run,
+  runs,
+  error,
+  busy,
+  onMessage,
+  onTemplate,
+  onStart,
+  onRetry,
+  onOpen,
+}: Props) {
+  const log = useRef<HTMLElement>(null);
+  const stepCount = run?.steps.length;
+  useEffect(() => {
+    if (run?.id) log.current?.scrollIntoView({ block: "nearest" });
+  }, [run?.id, run?.status, stepCount]);
+
+  const template = templates.find((template) => template.id === templateId);
 
   return (
-    <aside className="flex h-1/2 w-full shrink-0 flex-col gap-5 overflow-y-auto border-t p-4 md:h-auto md:w-80 md:border-t-0 md:border-l">
+    <aside className="flex h-[62%] w-full shrink-0 flex-col gap-5 overflow-y-auto border-t p-4 md:h-auto md:w-80 md:border-t-0 md:border-l">
+      <section className="space-y-3">
+        <p className="text-sm">
+          <strong className="font-medium">Sort messages with yes/no questions.</strong> AI answers each question, and
+          the answers decide where the message goes.
+        </p>
+        <h2 className="text-sm font-medium">1. Choose a flow</h2>
+        <div className="grid grid-cols-2 gap-1.5">
+          {templates.map(({ id, name }) => (
+            <Button
+              key={id}
+              variant={id === templateId ? "secondary" : "outline"}
+              size="sm"
+              className="aria-pressed:border-foreground"
+              aria-pressed={id === templateId}
+              disabled={busy}
+              onClick={() => onTemplate(id)}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">Or edit any box to make your own.</p>
+      </section>
+
       <form
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          onStart(message);
+          onStart();
         }}
       >
-        <Label htmlFor="message">Message to check</Label>
+        <Label htmlFor="message">2. Choose or write a message</Label>
+        {template && (
+          <ul className="space-y-1" aria-label="Sample messages">
+            {template.messages.map((sample) => (
+              <li key={sample}>
+                <button
+                  type="button"
+                  className="w-full truncate rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted aria-pressed:bg-muted aria-pressed:text-foreground"
+                  aria-pressed={sample === message}
+                  onClick={() => onMessage(sample)}
+                >
+                  {sample}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <Textarea
           id="message"
-          rows={4}
+          rows={3}
+          placeholder="Paste a message to check"
           maxLength={2000}
           required
           value={message}
-          onChange={(event) => setMessage(event.target.value)}
+          onChange={(event) => onMessage(event.target.value)}
         />
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? "Running…" : "Run flow"}
@@ -81,7 +146,7 @@ export function RunPanel({ hosted, run, runs, error, busy, onStart, onRetry, onO
       </form>
 
       {run && (
-        <section className="space-y-3">
+        <section ref={log} className="scroll-m-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">Execution log</h2>
             <Badge variant={run.status === "failed" ? "destructive" : "secondary"}>{run.status}</Badge>

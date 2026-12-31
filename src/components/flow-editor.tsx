@@ -20,6 +20,8 @@ import { RunPanel } from "@/components/run-panel";
 import { Button } from "@/components/ui/button";
 import { type FlowNode, isSameGraph, loadGraph, makeEdge, showRun, storeGraph, toFlow, toGraph } from "@/lib/flow";
 import { type Answer, canReach, exampleGraph, findProblem, type Graph, graphSchema } from "@/lib/graph";
+import { fromShareHash, isShareHash, toShareHash } from "@/lib/share";
+import { templates } from "@/lib/templates";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 
 const POLL_MS = 400;
@@ -32,13 +34,28 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   return body as T;
 }
 
-function Editor({ hosted }: { hosted: boolean }) {
-  const [start] = useState(() => toFlow(loadGraph() ?? exampleGraph));
+function findTemplate(graph: Graph) {
+  return templates.find((template) => isSameGraph(template.graph, graph));
+}
+
+function clearHash() {
+  window.history.replaceState(null, "", window.location.pathname);
+}
+
+type Start = { sharedGraph: Graph | null; error: string | null };
+
+function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGraph: Graph | null; startError: string | null }) {
+  const [startGraph] = useState(() => sharedGraph ?? loadGraph() ?? exampleGraph);
+  const [start] = useState(() => toFlow(startGraph));
+  const [shared, setShared] = useState(sharedGraph !== null);
+  const [copied, setCopied] = useState(false);
+  const [templateId, setTemplateId] = useState(() => findTemplate(startGraph)?.id ?? null);
+  const [message, setMessage] = useState(() => findTemplate(startGraph)?.messages[0] ?? "");
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(start.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(start.edges);
   const [run, setRun] = useState<Run | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(startError);
   const [sending, setSending] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -49,7 +66,15 @@ function Editor({ hosted }: { hosted: boolean }) {
   const shownRun = run && isSameGraph(run.graph, graph) ? run : null;
   const shown = useMemo(() => showRun(nodes, edges, shownRun, active), [nodes, edges, shownRun, active]);
 
-  useEffect(() => storeGraph(graph), [graph]);
+  useEffect(() => {
+    if (!shared) storeGraph(graph);
+  }, [graph, shared]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   const activeRunId = active ? run.id : null;
   useEffect(() => {
@@ -89,7 +114,7 @@ function Editor({ hosted }: { hosted: boolean }) {
     }
   }
 
-  function startRun(message: string) {
+  function startRun() {
     const problem = findProblem(graph);
     if (problem) {
       setError(problem);
@@ -128,11 +153,53 @@ function Editor({ hosted }: { hosted: boolean }) {
 
   function replaceGraph(next: Graph) {
     const flow = toFlow(next);
+    const template = findTemplate(next);
+    const isSample = templates.some((other) => other.messages.includes(message));
+    if (template && (isSample || message.trim() === "")) setMessage(template.messages[0]);
+    setTemplateId(template?.id ?? null);
+    if (shared) clearHash();
+    setShared(false);
     setNodes(flow.nodes);
     setEdges(flow.edges);
     setRun(null);
     setError(null);
     requestAnimationFrame(() => void fitView());
+  }
+
+  function chooseTemplate(id: string) {
+    const template = templates.find((template) => template.id === id);
+    if (!template || isSameGraph(template.graph, graph)) return;
+    const saved = shared ? loadGraph() : graph;
+    if (saved && !findTemplate(saved) && !window.confirm("Replace your own flow with this one?")) return;
+    replaceGraph(template.graph);
+  }
+
+  function keepShared() {
+    const saved = loadGraph();
+    if (saved && !findTemplate(saved) && !window.confirm("Replace your own flow with this one?")) return;
+    clearHash();
+    setShared(false);
+  }
+
+  async function share() {
+    const problem = findProblem(graph);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError(null);
+    const hash = await toShareHash(graph);
+    if (!hash) {
+      setError("This flow is too big for a link. Use Export and send the file instead.");
+      return;
+    }
+    const link = `${window.location.origin}/${hash}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this link:", link);
+    }
   }
 
   function exportGraph() {
@@ -172,15 +239,8 @@ function Editor({ hosted }: { hosted: boolean }) {
         <Button variant="ghost" size="sm" onClick={exportGraph}>
           Export
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={active}
-          onClick={() => {
-            if (window.confirm("Replace your flow with the example?")) replaceGraph(exampleGraph);
-          }}
-        >
-          Load example
+        <Button variant="outline" size="sm" onClick={() => void share()}>
+          <span aria-live="polite">{copied ? "Link copied" : "Share"}</span>
         </Button>
         <input
           ref={fileInput}
@@ -195,6 +255,17 @@ function Editor({ hosted }: { hosted: boolean }) {
           }}
         />
       </header>
+      {shared && (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-muted px-4 py-2 text-sm">
+          <p className="mr-auto">Someone shared this flow with you. Your changes are not saved unless you keep it.</p>
+          <Button variant="outline" size="sm" disabled={active} onClick={keepShared}>
+            Keep this flow
+          </Button>
+          <Button variant="ghost" size="sm" disabled={active} onClick={() => replaceGraph(loadGraph() ?? exampleGraph)}>
+            Close
+          </Button>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <main className="min-h-0 min-w-0 flex-1">
           <ReactFlow
@@ -217,10 +288,14 @@ function Editor({ hosted }: { hosted: boolean }) {
         </main>
         <RunPanel
           hosted={hosted}
+          message={message}
+          templateId={templateId}
           run={run}
           runs={runs}
           error={error}
           busy={busy}
+          onMessage={setMessage}
+          onTemplate={chooseTemplate}
           onStart={startRun}
           onRetry={() => run && void send(() => fetchJson<Run>(`/api/runs/${run.id}/retry`, { method: "POST" }))}
           onOpen={(id) => void send(() => fetchJson<Run>(`/api/runs/${id}`))}
@@ -231,9 +306,28 @@ function Editor({ hosted }: { hosted: boolean }) {
 }
 
 export default function FlowEditor({ hosted }: { hosted: boolean }) {
+  const [start, setStart] = useState<Start | null>(() =>
+    isShareHash(window.location.hash) ? null : { sharedGraph: null, error: null },
+  );
+
+  useEffect(() => {
+    if (start) return;
+    void fromShareHash(window.location.hash).then((sharedGraph) => {
+      if (!sharedGraph) clearHash();
+      setStart({ sharedGraph, error: sharedGraph ? null : "That link is broken or incomplete, so this is your own flow." });
+    });
+  }, [start]);
+
+  useEffect(() => {
+    const openLink = () => isShareHash(window.location.hash) && window.location.reload();
+    window.addEventListener("hashchange", openLink);
+    return () => window.removeEventListener("hashchange", openLink);
+  }, []);
+
+  if (!start) return null;
   return (
     <ReactFlowProvider>
-      <Editor hosted={hosted} />
+      <Editor hosted={hosted} sharedGraph={start.sharedGraph} startError={start.error} />
     </ReactFlowProvider>
   );
 }
