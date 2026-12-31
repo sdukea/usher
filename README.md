@@ -116,3 +116,7 @@ npm test
 ## Background
 
 usher began as an assignment in the FlyRank AI internship, in [fai-backend](https://github.com/sdukea/fai-backend/tree/main/be-09-ai-decision-flow). This is its own version from here on.
+
+## License
+
+[MIT](LICENSE)
