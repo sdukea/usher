@@ -4,6 +4,8 @@
 
 Draw a flow of yes/no questions, and let an LLM decide which path each message takes.
 
+**Try it: https://usher-ten.vercel.app** (free demo with a daily limit)
+
 ![A message moving through a flow, one question at a time](docs/demo.gif)
 
 An usher looks at your ticket and shows you to the right seat. This does the same with messages: is it a support request? Is the customer stuck? The answers send it to the on-call team, the normal queue, sales or nowhere. To change the rules, you redraw the flow instead of rewriting code.
@@ -31,14 +33,14 @@ cp .env.example .env.local
 
 Fill in `.env.local`:
 
-| Variable | Ollama | OpenRouter |
-|----------|--------|------------|
-| `LLM_BASE_URL` | `http://localhost:11434/v1/` | `https://openrouter.ai/api/v1` |
+| Variable | Ollama (on your computer) | Groq (hosted) |
+|----------|---------------------------|---------------|
+| `LLM_BASE_URL` | `http://localhost:11434/v1/` | `https://api.groq.com/openai/v1` |
 | `LLM_API_KEY` | `ollama` | your key |
-| `LLM_MODEL` | `qwen3.5` | `openrouter/free` |
-| `LLM_REASONING_EFFORT` | `none` | leave blank |
+| `LLM_MODEL` | `qwen3.5` | `openai/gpt-oss-20b` |
+| `LLM_REASONING_EFFORT` | `none` | `low` |
 
-I have only run it with Ollama. Then start two terminals:
+I have run it with both. Then start two terminals:
 
 ```bash
 npm run dev
@@ -107,6 +109,8 @@ On your own computer, runs are saved as files and there are no limits. Set `DATA
 - **Private history:** a cookie ties each run to the visitor who started it. Anyone else gets a `404`.
 - **Daily limits:** 20 questions per visitor and 90 in total, so a free model plan can't be used up by one person or run up a bill. Both can be changed in `.env.example`. Addresses are stored only as a hash that changes every day.
 - **Clean-up:** runs are deleted after 7 days, when the next run starts.
+
+The live demo runs on Vercel, with Neon for the database, Inngest Cloud for the jobs and Groq for the model, all on free plans. After the first deploy, register the app with Inngest once: `curl -X PUT https://your-site/api/inngest`.
 
 The limit is counted in one database statement, so requests sent at the same moment can't slip past it.
 
