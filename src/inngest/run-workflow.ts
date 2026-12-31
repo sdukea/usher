@@ -4,6 +4,7 @@ import OpenAI from "openai";
 import { inngest } from "@/inngest/client";
 import { askModel, parseAnswer } from "@/lib/ask-model";
 import { type Answer, type GraphNode, nextNodeId } from "@/lib/graph";
+import { takeQuestion } from "@/lib/limits";
 import { loadRun, updateRun } from "@/lib/run-store";
 import type { RunStep } from "@/lib/run-types";
 
@@ -46,11 +47,17 @@ async function saveStep(runId: string, node: GraphNode, change: Partial<RunStep>
   });
 }
 
-async function runNode(runId: string, message: string, node: GraphNode, attempt: number): Promise<Answer | null> {
+async function runNode(
+  { runId, client, message }: { runId: string; client: string; message: string },
+  node: GraphNode,
+  attempt: number,
+): Promise<Answer | null> {
   await saveStep(runId, node, { status: "running", attempts: attempt + 1 });
 
   let answer: Answer | null = null;
   if (node.type === "question") {
+    const limitReached = await takeQuestion(client);
+    if (limitReached) throw new NonRetriableError(limitReached);
     try {
       const text = await askModel(node.text, message);
       answer = parseAnswer(text);
@@ -90,10 +97,10 @@ export const runWorkflow = inngest.createFunction(
   },
   async ({ event, step, attempt }) => {
     const runId: string = event.data.runId;
-    const { graph, message, startNodeId } = await step.run("load-run", async () => {
+    const { client, graph, message, startNodeId } = await step.run("load-run", async () => {
       const run = await loadRun(runId);
       if (!run) throw new NonRetriableError(`Run ${runId} not found`);
-      return { graph: run.graph, message: run.message, startNodeId: run.startNodeId };
+      return { client: run.client, graph: run.graph, message: run.message, startNodeId: run.startNodeId };
     });
 
     const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
@@ -102,7 +109,7 @@ export const runWorkflow = inngest.createFunction(
     while (node) {
       const current: GraphNode = node;
       const answer: Answer | null = await step.run({ id: `node-${current.id}`, name: current.text }, () =>
-        runNode(runId, message, current, attempt),
+        runNode({ runId, client, message }, current, attempt),
       );
       if (answer === null) {
         result = current.text;

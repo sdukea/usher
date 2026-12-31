@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 
 type Props = {
+  hosted: boolean;
   run: Run | null;
   runs: RunSummary[];
   error: string | null;
@@ -42,11 +43,11 @@ function RunLog({ run }: { run: Run }) {
   );
 }
 
-export function RunPanel({ run, runs, error, busy, onStart, onRetry, onOpen }: Props) {
+export function RunPanel({ hosted, run, runs, error, busy, onStart, onRetry, onOpen }: Props) {
   const [message, setMessage] = useState("Hi, the app keeps logging me out and I can't finish my report. Please help!");
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l p-4">
+    <aside className="flex h-1/2 w-full shrink-0 flex-col gap-5 overflow-y-auto border-t p-4 md:h-auto md:w-80 md:border-t-0 md:border-l">
       <form
         className="space-y-2"
         onSubmit={(event) => {
@@ -66,6 +67,12 @@ export function RunPanel({ run, runs, error, busy, onStart, onRetry, onOpen }: P
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? "Running…" : "Run flow"}
         </Button>
+        {hosted && (
+          <p className="text-xs text-muted-foreground">
+            Free demo with a daily limit. Messages go to an AI provider and are deleted here after 7 days, so leave out
+            anything private.
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

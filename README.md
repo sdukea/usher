@@ -71,7 +71,8 @@ The request only checks the flow, saves the run and sends an event, so it answer
 | `src/inngest/run-workflow.ts` | Walks the flow, one step per box |
 | `src/lib/ask-model.ts` | Calls the model and reads its YES or NO |
 | `src/lib/graph.ts` | The flow format, its rules, and choosing the next box |
-| `src/lib/run-store.ts` | Saves each run as a JSON file |
+| `src/lib/run-store.ts` | Saves each run, as a file or in Postgres |
+| `src/lib/limits.ts` | Daily limits and clean-up for a public version |
 | `src/app/api/` | Start, read, list and retry runs |
 | `src/components/` | The canvas, the boxes and the side panel |
 
@@ -99,17 +100,28 @@ The run from the demo, as Inngest saw it:
 | Inngest is not running | `503` that says how to start it |
 | A question has no path for its answer | The run ends and says which path is missing |
 
+## Running it for other people
+
+On your own computer, runs are saved as files and there are no limits. Set `DATABASE_URL` to a Postgres database and usher switches to a version that is safe to share:
+
+- **Private history:** a cookie ties each run to the visitor who started it. Anyone else gets a `404`.
+- **Daily limits:** 20 questions per visitor and 90 in total, so a free model plan can't be used up by one person or run up a bill. Both can be changed in `.env.example`. Addresses are stored only as a hash that changes every day.
+- **Clean-up:** runs are deleted after 7 days, when the next run starts.
+
+The limit is counted in one database statement, so requests sent at the same moment can't slip past it.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-33 tests with a fake model, so they need neither Ollama nor Inngest. They cover the flow rules, every route through the example, answers that aren't YES or NO, and which errors are retried. GitHub runs them, the linter and a build on every push.
+39 tests with a fake model, so they need neither Ollama nor Inngest. They cover the flow rules, every route through the example, answers that aren't YES or NO, which errors are retried, and the privacy and limits above. The 5 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
 
 ## Limitations
 
-- Runs are files on one computer, so this suits one person running it locally. A shared version would need a database and logins.
+- There are no logins. Your history belongs to your browser, so clearing cookies loses it.
+- Visitors on the same network share one daily limit.
 - The browser asks for progress every 0.4 seconds, so a very fast step can finish before you see it say Running.
 - `npm audit` reports a problem in `adm-zip`, which the Inngest command-line tool uses while installing. It is a development tool and not part of the app.
 

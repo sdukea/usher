@@ -32,7 +32,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   return body as T;
 }
 
-function Editor() {
+function Editor({ hosted }: { hosted: boolean }) {
   const [start] = useState(() => toFlow(loadGraph() ?? exampleGraph));
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(start.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(start.edges);
@@ -195,8 +195,8 @@ function Editor() {
           }}
         />
       </header>
-      <div className="flex min-h-0 flex-1">
-        <main className="min-w-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <main className="min-h-0 min-w-0 flex-1">
           <ReactFlow
             nodes={shown.nodes}
             edges={shown.edges}
@@ -208,6 +208,7 @@ function Editor() {
             nodesConnectable={!active}
             deleteKeyCode={active ? null : ["Backspace", "Delete"]}
             forceColorMode="light"
+            minZoom={0.3}
             fitView
           >
             <Background />
@@ -215,6 +216,7 @@ function Editor() {
           </ReactFlow>
         </main>
         <RunPanel
+          hosted={hosted}
           run={run}
           runs={runs}
           error={error}
@@ -228,10 +230,10 @@ function Editor() {
   );
 }
 
-export default function FlowEditor() {
+export default function FlowEditor({ hosted }: { hosted: boolean }) {
   return (
     <ReactFlowProvider>
-      <Editor />
+      <Editor hosted={hosted} />
     </ReactFlowProvider>
   );
 }

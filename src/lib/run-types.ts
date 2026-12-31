@@ -11,6 +11,8 @@ export type RunStep = {
   finishedAt: string | null;
 };
 
+export type Visitor = { owner: string; client: string };
+
 export type Run = {
   id: string;
   message: string;
@@ -23,6 +25,8 @@ export type Run = {
   createdAt: string;
   finishedAt: string | null;
 };
+
+export type StoredRun = Run & Visitor;
 
 export type RunSummary = Pick<Run, "id" | "message" | "status" | "result" | "createdAt">;
 
