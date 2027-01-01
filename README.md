@@ -9,7 +9,7 @@
 
 Describe how you sort messages, get a flow of yes/no questions, and let an LLM decide which path each message takes.
 
-**Try it: https://usher-ten.vercel.app** (free demo with a daily limit)
+**Try it: https://use-usher.vercel.app** (free demo with a daily limit)
 
 ![AI draws a flow from one sentence, then sorts a whole inbox with it](docs/demo.gif)
 
