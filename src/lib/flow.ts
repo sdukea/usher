@@ -7,7 +7,7 @@ import type { SortedMessage } from "@/lib/sort-inbox";
 
 export type FlowNodeData = { text: string; step?: RunStep; order?: number; count?: number; locked?: boolean };
 export type FlowNode = Node<FlowNodeData, "question" | "outcome">;
-export type FlowEdge = Edge<{ travellers?: { key: string; delay: number }[] }>;
+export type FlowEdge = Edge<{ appearDelay?: string; travellers?: { key: string; delay: number }[] }>;
 export type Sort = { id: number; graph: Graph; messages: SortedMessage[]; questionsUsed: number };
 
 const STORAGE_KEY = "usher";
@@ -40,11 +40,7 @@ export function withEntrance(flow: { nodes: FlowNode[]; edges: Edge[] }) {
   const delay = new Map(flow.nodes.map((node, index) => [node.id, `${index * 140}ms`]));
   return {
     nodes: flow.nodes.map((node) => ({ ...node, className: "appear", style: { animationDelay: delay.get(node.id) } })),
-    edges: flow.edges.map((edge) => ({
-      ...edge,
-      className: "appear",
-      style: { ...edge.style, animationDelay: delay.get(edge.target) },
-    })),
+    edges: flow.edges.map((edge) => ({ ...edge, data: { appearDelay: delay.get(edge.target) } })),
   };
 }
 
@@ -132,7 +128,7 @@ export function showSort(nodes: FlowNode[], edges: Edge[], sort: Sort, elapsed: 
     nodes: nodes.map((node) => ({ ...node, data: { ...node.data, count: counts.get(node.id) ?? 0, locked } })),
     edges: edges.map((edge) => ({
       ...edge,
-      data: { travellers: travellers.get(edge.id) },
+      data: { ...edge.data, travellers: travellers.get(edge.id) },
       style: { ...edge.style, strokeWidth: 1.5 + (passed.get(edge.id) ?? 0) * 0.4 },
     })),
   };

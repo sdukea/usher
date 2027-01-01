@@ -11,7 +11,9 @@ Describe how you sort messages, get a flow of yes/no questions, and let an LLM d
 
 **Try it: https://usher-ten.vercel.app** (free demo with a daily limit)
 
-![A message moving through a flow, one question at a time](docs/demo.gif)
+![AI draws a flow from one sentence, then sorts a whole inbox with it](docs/demo.gif)
+
+<sub>Recorded with a model on my computer. The wait while AI draws is cut short.</sub>
 
 An usher looks at your ticket and shows you to the right seat. This does the same with messages: is it a support request? Is the customer stuck? The answers send it to the on-call team, the normal queue, sales or nowhere. To change the rules, you redraw the flow instead of rewriting code.
 
@@ -92,7 +94,7 @@ The request only checks the flow, saves the run and sends an event, so it answer
 | `src/app/api/` | Draw a flow, sort an inbox, and start, read, list and retry runs |
 | `src/components/` | The canvas, the boxes and the side panel |
 
-The run from the demo, as Inngest saw it:
+A single run, as Inngest sees it:
 
 ![Each question is a separate step in the Inngest dashboard](docs/inngest.png)
 

@@ -1,1 +1,1 @@
-A message moving through a flow of yes/no questions in Usher
+An inbox of 8 messages sorted by a flow of yes/no questions in Usher
