@@ -1,5 +1,5 @@
 {
-  "Does the sender need help using our product?": {
+  "Is a customer asking for help, reporting a problem or asking about their account?": {
     "Hi, the app keeps logging me out and I can't finish my report. Please help!": "YES",
     "Could you help me change my profile picture? No rush.": "YES",
     "We'd like to buy 20 licences. What does it cost?": "NO",
@@ -9,17 +9,17 @@
     "You have won a free cruise! Click here to claim it.": "NO",
     "Thanks for the lovely chat at the conference yesterday.": "NO"
   },
-  "Does the sender want to buy something?": {
-    "We'd like to buy 20 licences. What does it cost?": "YES",
-    "Do you have a plan for schools? We want to sign up 200 students.": "YES",
-    "You have won a free cruise! Click here to claim it.": "NO",
-    "Thanks for the lovely chat at the conference yesterday.": "NO"
-  },
   "Does the customer say they cannot get their work done?": {
     "Hi, the app keeps logging me out and I can't finish my report. Please help!": "YES",
     "Could you help me change my profile picture? No rush.": "NO",
     "I can't open any of my files and my deadline is at 5pm.": "YES",
     "Can you show me how to share a file with my team?": "NO"
+  },
+  "Does the sender want to buy something?": {
+    "We'd like to buy 20 licences. What does it cost?": "YES",
+    "Do you have a plan for schools? We want to sign up 200 students.": "YES",
+    "You have won a free cruise! Click here to claim it.": "NO",
+    "Thanks for the lovely chat at the conference yesterday.": "NO"
   },
   "Is the sender interested in buying from us?": {
     "We need a new booking system by March and have $5,000 set aside. Can we talk?": "YES",
@@ -75,16 +75,16 @@
     "Just wanted to say the new design looks great!": "NO",
     "The search box is slow when I type fast.": "YES"
   },
-  "Does it ask for a new feature?": {
-    "It would be great if you added a dark mode.": "YES",
-    "Could you add a way to export to Excel?": "YES",
-    "Just wanted to say the new design looks great!": "NO"
-  },
   "Does it say that data was lost or that nobody can use the product?": {
     "After today's update all our saved projects are gone!": "YES",
     "The save button is slightly cut off on my phone.": "NO",
     "Nobody in our office can log in since this morning.": "YES",
     "The date shows up in the wrong format on the invoice page.": "NO",
     "The search box is slow when I type fast.": "NO"
+  },
+  "Does it ask for a new feature?": {
+    "It would be great if you added a dark mode.": "YES",
+    "Could you add a way to export to Excel?": "YES",
+    "Just wanted to say the new design looks great!": "NO"
   }
 }

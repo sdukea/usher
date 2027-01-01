@@ -81,7 +81,7 @@ export function findProblem(graph: Graph): string | null {
 
 export const exampleGraph: Graph = {
   nodes: [
-    { id: "support", type: "question", text: "Does the sender need help using our product?", position: { x: 260, y: 0 } },
+    { id: "support", type: "question", text: "Is a customer asking for help, reporting a problem or asking about their account?", position: { x: 260, y: 0 } },
     { id: "urgent", type: "question", text: "Does the customer say they cannot get their work done?", position: { x: 40, y: 230 } },
     { id: "buying", type: "question", text: "Does the sender want to buy something?", position: { x: 500, y: 230 } },
     { id: "on-call", type: "outcome", text: "Support: on-call", position: { x: -60, y: 470 } },

@@ -80,7 +80,7 @@ test("stops when the chosen path is not connected", async () => {
   const graph = { ...exampleGraph, edges: exampleGraph.edges.filter((edge) => edge.target !== "buying") };
   const { id } = await createRun(visitor, graph, "Hello", "support");
   await execute(id);
-  expect((await loadRun(id))?.result).toBe('Stopped: "Does the sender need help using our product?" has no NO path');
+  expect((await loadRun(id))?.result).toBe('Stopped: "Is a customer asking for help, reporting a problem or asking about their account?" has no NO path');
 });
 
 test("an answer that is not YES or NO is retried", async () => {
