@@ -1,5 +1,7 @@
 import type { Answer, Graph } from "@/lib/graph";
 
+export const SLACK_STEP = "usher:slack";
+
 export type RunStep = {
   nodeId: string;
   text: string;
@@ -16,6 +18,8 @@ export type Visitor = { owner: string; client: string };
 export type Run = {
   id: string;
   message: string;
+  sender?: string;
+  connectionId?: string;
   graph: Graph;
   startNodeId: string;
   status: "queued" | "running" | "completed" | "failed";

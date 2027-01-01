@@ -16,6 +16,11 @@ const SCHEMA = `
     questions integer NOT NULL,
     PRIMARY KEY (day, who)
   );
+  CREATE TABLE IF NOT EXISTS connections (
+    id uuid PRIMARY KEY,
+    owner text NOT NULL UNIQUE,
+    data jsonb NOT NULL
+  );
 `;
 
 let pool: Pool | undefined;

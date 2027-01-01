@@ -16,5 +16,9 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/run
   if (limitReached) return NextResponse.json({ error: limitReached }, { status: 429 });
   const failed = run.steps.find((step) => step.status === "failed");
   const finished = run.steps.filter((step) => step.status === "done");
-  return startRun(await createRun(visitor, run.graph, run.message, failed?.nodeId ?? run.startNodeId, finished));
+  const { result, sender, connectionId } = run;
+  const start = failed?.nodeId ?? run.startNodeId;
+  return startRun(
+    await createRun(visitor, run.graph, run.message, start, { steps: finished, result, sender, connectionId }),
+  );
 }

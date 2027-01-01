@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 
 import { hasDatabase, query } from "@/lib/db";
+import { readJson, UUID, writeJson } from "@/lib/files";
 import type { Graph } from "@/lib/graph";
-import type { Run, RunStep, RunSummary, StoredRun, Visitor } from "@/lib/run-types";
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+import type { Run, RunSummary, StoredRun, Visitor } from "@/lib/run-types";
 
 type Store = {
   save(run: StoredRun): Promise<void>;
@@ -19,21 +18,8 @@ function runsDir() {
 }
 
 const fileStore: Store = {
-  async save(run) {
-    await mkdir(runsDir(), { recursive: true });
-    const file = path.join(runsDir(), `${run.id}.json`);
-    const partial = `${file}.${randomUUID()}.part`;
-    await writeFile(partial, JSON.stringify(run, null, 2));
-    await rename(partial, file);
-  },
-  async load(id) {
-    try {
-      return JSON.parse(await readFile(path.join(runsDir(), `${id}.json`), "utf8"));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw error;
-    }
-  },
+  save: (run) => writeJson(path.join(runsDir(), `${run.id}.json`), run),
+  load: (id) => readJson<StoredRun>(path.join(runsDir(), `${id}.json`)),
   async list(owner, limit) {
     await mkdir(runsDir(), { recursive: true });
     const files = (await readdir(/* turbopackIgnore: true */ runsDir())).filter((name) => name.endsWith(".json"));
@@ -90,7 +76,7 @@ export async function createRun(
   graph: Graph,
   message: string,
   startNodeId: string,
-  steps: RunStep[] = [],
+  earlier: Partial<Pick<StoredRun, "steps" | "result" | "sender" | "connectionId">> = {},
 ): Promise<StoredRun> {
   const run: StoredRun = {
     ...visitor,
@@ -99,11 +85,12 @@ export async function createRun(
     graph,
     startNodeId,
     status: "queued",
-    steps,
+    steps: [],
     result: null,
     error: null,
     createdAt: new Date().toISOString(),
     finishedAt: null,
+    ...earlier,
   };
   await store().save(run);
   return run;

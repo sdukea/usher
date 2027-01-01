@@ -10,7 +10,11 @@ function limit(name: string, fallback: number) {
 }
 
 export function limits() {
-  return { visitor: limit("VISITOR_DAILY_QUESTIONS", 20), everyone: limit("TOTAL_DAILY_QUESTIONS", 90) };
+  return {
+    visitor: limit("VISITOR_DAILY_QUESTIONS", 20),
+    everyone: limit("TOTAL_DAILY_QUESTIONS", 90),
+    messages: limit("FORM_DAILY_MESSAGES", 50),
+  };
 }
 
 function describe(who: "visitor" | "everyone") {
@@ -47,6 +51,10 @@ export async function takeQuestion(client: string): Promise<string | null> {
   if (!(await count(client, limits().visitor))) return describe("visitor");
   if (!(await count(EVERYONE, limits().everyone))) return describe("everyone");
   return null;
+}
+
+export async function takeMessage(connectionId: string): Promise<boolean> {
+  return !hasDatabase() || count(`form:${connectionId}`, limits().messages);
 }
 
 export async function deleteOldData() {

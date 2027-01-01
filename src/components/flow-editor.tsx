@@ -15,6 +15,7 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ConnectDialog } from "@/components/connect-dialog";
 import { FlowEdgeView } from "@/components/flow-edge";
 import { FlowNodeView } from "@/components/flow-node";
 import { Logo } from "@/components/logo";
@@ -38,6 +39,8 @@ import {
   toSteps,
   withEntrance,
 } from "@/lib/flow";
+import type { PublicConnection } from "@/lib/connection-store";
+import { fetchJson, sendJson } from "@/lib/fetch-json";
 import { type Answer, canReach, exampleGraph, findProblem, type Graph, graphSchema } from "@/lib/graph";
 import { fromShareHash, isShareHash, toShareHash } from "@/lib/share";
 import { templates } from "@/lib/templates";
@@ -45,16 +48,10 @@ import type { Drawing } from "@/lib/draw-flow";
 import { isActive, type Run, type RunSummary } from "@/lib/run-types";
 
 const POLL_MS = 400;
+const HISTORY_MS = 5000;
 const TICK_MS = 100;
 const edgeTypes = { default: FlowEdgeView };
 const nodeTypes = { question: FlowNodeView, outcome: FlowNodeView };
-
-async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, options);
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error ?? `Request failed (HTTP ${response.status})`);
-  return body as T;
-}
 
 function findTemplate(graph: Graph) {
   return templates.find((template) => isSameGraph(template.graph, graph));
@@ -90,6 +87,8 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState<Drawing | null>(null);
   const [drawError, setDrawError] = useState<string | null>(null);
+  const [connection, setConnection] = useState<PublicConnection | null>(null);
+  const [connecting, setConnecting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
 
@@ -136,16 +135,31 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
   }, [copied]);
 
   const activeRunId = active ? run.id : null;
+  const connected = connection !== null;
   useEffect(() => {
     if (activeRunId) return;
     let ignore = false;
-    fetchJson<RunSummary[]>("/api/runs")
-      .then((list) => !ignore && setRuns(list))
+    const refresh = () =>
+      fetchJson<RunSummary[]>("/api/runs")
+        .then((list) => !ignore && setRuns(list))
+        .catch(() => {});
+    void refresh();
+    const timer = connected ? setInterval(() => !document.hidden && void refresh(), HISTORY_MS) : undefined;
+    return () => {
+      ignore = true;
+      clearInterval(timer);
+    };
+  }, [activeRunId, connected]);
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<PublicConnection | null>("/api/connection")
+      .then((saved) => !ignore && setConnection(saved))
       .catch(() => {});
     return () => {
       ignore = true;
     };
-  }, [activeRunId]);
+  }, []);
 
   useEffect(() => {
     if (!activeRunId) return;
@@ -180,11 +194,7 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
       return;
     }
     void send(() =>
-      fetchJson<Run>("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ graph, message }),
-      }),
+      sendJson<Run>("POST", "/api/runs", { graph, message }),
     );
   }
 
@@ -200,11 +210,7 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
     setRun(null);
     setPicked(null);
     try {
-      const result = await fetchJson<Omit<Sort, "id" | "graph">>("/api/inbox", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ graph, messages: samples }),
-      });
+      const result = await sendJson<Omit<Sort, "id" | "graph">>("POST", "/api/inbox", { graph, messages: samples });
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       setElapsed(still ? sortDuration(result.messages) : 0);
       setSort({ ...result, id: Date.now(), graph });
@@ -282,11 +288,7 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
     setDrawError(null);
     setDrawing(true);
     try {
-      const next = await fetchJson<Drawing>("/api/flows", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description }),
-      });
+      const next = await sendJson<Drawing>("POST", "/api/flows", { description });
       replaceGraph(next.graph, next);
     } catch (cause) {
       setDrawError(cause instanceof Error ? cause.message : "Something went wrong");
@@ -365,6 +367,9 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
         <Button variant="outline" size="sm" onClick={() => void share()}>
           <span aria-live="polite">{copied ? "Link copied" : "Share"}</span>
         </Button>
+        <Button variant={connected ? "outline" : "default"} size="sm" onClick={() => setConnecting(true)}>
+          {connected ? "Connected" : "Connect"}
+        </Button>
         <input
           ref={fileInput}
           type="file"
@@ -378,6 +383,14 @@ function Editor({ hosted, sharedGraph, startError }: { hosted: boolean; sharedGr
           }}
         />
       </header>
+      {connecting && (
+        <ConnectDialog
+          graph={graph}
+          connection={connection}
+          onChange={setConnection}
+          onClose={() => setConnecting(false)}
+        />
+      )}
       {shared && (
         <div className="flex flex-wrap items-center gap-2 border-b bg-muted px-4 py-2 text-sm">
           <p className="mr-auto">Someone shared this flow with you. Your changes are not saved unless you keep it.</p>

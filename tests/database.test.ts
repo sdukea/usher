@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { findConnection, loadConnection, removeConnection, saveConnection } from "@/lib/connection-store";
 import { query } from "@/lib/db";
 import { exampleGraph } from "@/lib/graph";
-import { deleteOldData, findLimit, takeQuestion } from "@/lib/limits";
+import { deleteOldData, findLimit, takeMessage, takeQuestion } from "@/lib/limits";
 import { createRun, listRuns, loadOwnRun, loadRun, toPublicRun, updateRun } from "@/lib/run-store";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -13,7 +14,8 @@ describe.skipIf(!url)("with a database", () => {
     vi.stubEnv("DATABASE_URL", url);
     vi.stubEnv("VISITOR_DAILY_QUESTIONS", "3");
     vi.stubEnv("TOTAL_DAILY_QUESTIONS", "5");
-    await query("TRUNCATE runs, usage");
+    vi.stubEnv("FORM_DAILY_MESSAGES", "2");
+    await query("TRUNCATE runs, usage, connections");
   });
 
   test("saves, updates and loads a run", async () => {
@@ -44,6 +46,23 @@ describe.skipIf(!url)("with a database", () => {
     for (const client of ["a", "a", "b", "b", "c"]) expect(await takeQuestion(client)).toBeNull();
     expect(await takeQuestion("d")).toMatch("This demo");
     expect(await findLimit("e")).toMatch("This demo");
+  });
+
+  test("keeps one connection for each visitor, with a steady address", async () => {
+    const first = await saveConnection("me", exampleGraph, "one");
+    await saveConnection("other", exampleGraph, "theirs");
+    const second = await saveConnection("me", exampleGraph, "two");
+    expect(second.id).toBe(first.id);
+    expect(await loadConnection(first.id)).toEqual(second);
+    await removeConnection("me");
+    expect(await findConnection("me")).toBeNull();
+    expect((await findConnection("other"))?.slackUrl).toBe("theirs");
+  });
+
+  test("stops one form at its daily messages", async () => {
+    const taken = await Promise.all(Array.from({ length: 5 }, () => takeMessage("a")));
+    expect(taken.filter(Boolean)).toHaveLength(2);
+    expect(await takeMessage("b")).toBe(true);
   });
 
   test("deletes runs older than 7 days", async () => {
