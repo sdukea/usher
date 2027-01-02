@@ -72,4 +72,11 @@ My favourite bug was in the daily limits. Messages and questions were counted un
 
 ### Where it came from
 
-Usher started as my BE-09 assignment, a visual editor for AI decision flows. Since then I have added flows drawn from a description, sorting a whole inbox, the contact form, Slack, share links, private history, daily limits, the cost log and the live site. I built it with help from AI tools.
+Usher started as my BE-09 assignment, an editor for people who want to build AI decision flows by hand. The capstone version is for someone who just wants their inbox sorted. To get there, I added:
+
+- flows drawn from one sentence
+- sorting a whole inbox at once
+- a contact form that posts to Slack
+- share links, private history and daily limits
+- a cost log and a demo that runs without an AI model
+- the live site
