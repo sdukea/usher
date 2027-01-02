@@ -165,7 +165,7 @@ The limit is counted in one database statement, so requests sent at the same mom
 npm test
 ```
 
-130 tests with a fake model and a fake Slack, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, sorting an inbox, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), the contact form and Slack, and the privacy and limits above. `SAVE_ANSWERS=1 npm test -- save-answers` asks your model again and rewrites the saved answers. The 7 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
+131 tests with a fake model and a fake Slack, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, sorting an inbox, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), the contact form and Slack, and the privacy and limits above. `SAVE_ANSWERS=1 npm test -- save-answers` asks your model again and rewrites the saved answers. The 8 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
 
 ## Limitations
 
