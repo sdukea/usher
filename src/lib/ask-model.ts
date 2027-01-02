@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 
+import { logCall, type Task } from "@/lib/call-log";
 import type { Answer } from "@/lib/graph";
 
 const RULES = "Judge what the sender means, even if they use different words from the question.";
@@ -28,9 +29,14 @@ function setting(name: string): string {
   return value;
 }
 
-type Options = { maxTokens: number; timeout?: number; json?: boolean };
+type Options = { task: Task; maxTokens: number; timeout?: number; json?: boolean };
 
-export async function chat(system: string, user: string, { maxTokens, timeout = 30_000, json }: Options): Promise<string> {
+export async function chat(
+  system: string,
+  user: string,
+  { task, maxTokens, timeout = 30_000, json }: Options,
+): Promise<string> {
+  const model = setting("LLM_MODEL");
   const client = new OpenAI({
     baseURL: setting("LLM_BASE_URL"),
     apiKey: setting("LLM_API_KEY"),
@@ -38,22 +44,38 @@ export async function chat(system: string, user: string, { maxTokens, timeout = 
     maxRetries: 0,
   });
   const effort = process.env.LLM_REASONING_EFFORT;
-  const response = await client.chat.completions.create({
-    model: setting("LLM_MODEL"),
-    temperature: 0,
-    max_tokens: maxTokens,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    ...(json ? { response_format: { type: "json_object" } } : {}),
-    ...(effort ? { reasoning_effort: effort as "none" } : {}),
-  });
-  return response.choices?.[0]?.message?.content ?? "";
+  const started = Date.now();
+  let usage: OpenAI.CompletionUsage | undefined;
+  let ok = false;
+  try {
+    const response = await client.chat.completions.create({
+      model,
+      temperature: 0,
+      max_tokens: maxTokens,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+      ...(json ? { response_format: { type: "json_object" } } : {}),
+      ...(effort ? { reasoning_effort: effort as "none" } : {}),
+    });
+    usage = response.usage;
+    ok = true;
+    return response.choices?.[0]?.message?.content ?? "";
+  } finally {
+    await logCall({
+      task,
+      model,
+      ok,
+      inputTokens: usage?.prompt_tokens ?? null,
+      outputTokens: usage?.completion_tokens ?? null,
+      ms: Date.now() - started,
+    });
+  }
 }
 
 export function askModel(question: string, message: string): Promise<string> {
-  return chat(SYSTEM_PROMPT, JSON.stringify({ question, message }), { maxTokens: 1000 });
+  return chat(SYSTEM_PROMPT, JSON.stringify({ question, message }), { task: "answer", maxTokens: 1000 });
 }
 
 export function parseAnswers(text: string, count: number): Answer[] | null {
@@ -69,5 +91,5 @@ export function parseAnswers(text: string, count: number): Answer[] | null {
 
 export function askAboutAll(question: string, messages: string[]): Promise<string> {
   const numbered = Object.fromEntries(messages.map((message, index) => [index + 1, message]));
-  return chat(INBOX_PROMPT, JSON.stringify({ question, messages: numbered }), { maxTokens: 1500, json: true });
+  return chat(INBOX_PROMPT, JSON.stringify({ question, messages: numbered }), { task: "inbox", maxTokens: 1500, json: true });
 }

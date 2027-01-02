@@ -21,6 +21,17 @@ const SCHEMA = `
     owner text NOT NULL UNIQUE,
     data jsonb NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS llm_calls (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    task text NOT NULL,
+    model text NOT NULL,
+    ok boolean NOT NULL,
+    input_tokens integer,
+    output_tokens integer,
+    cost numeric,
+    ms integer NOT NULL
+  );
 `;
 
 let pool: Pool | undefined;

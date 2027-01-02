@@ -92,5 +92,5 @@ export function parseDrawing(reply: string, description: string): Drawing | null
 }
 
 export function askForFlow(description: string): Promise<string> {
-  return chat(SYSTEM_PROMPT, JSON.stringify({ description }), { maxTokens: 3000, timeout: 55_000, json: true });
+  return chat(SYSTEM_PROMPT, JSON.stringify({ description }), { task: "flow", maxTokens: 3000, timeout: 55_000, json: true });
 }

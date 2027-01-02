@@ -4,12 +4,14 @@
   "private": true,
   "license": "MIT",
   "scripts": {
+    "demo": "node scripts/demo.mjs",
     "dev": "next dev",
     "inngest": "inngest dev --no-discovery -u http://localhost:3000/api/inngest",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "costs": "node scripts/costs.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

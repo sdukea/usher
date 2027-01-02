@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { logCall } from "@/lib/call-log";
 import { findConnection, loadConnection, removeConnection, saveConnection } from "@/lib/connection-store";
 import { query } from "@/lib/db";
 import { exampleGraph } from "@/lib/graph";
@@ -15,7 +16,7 @@ describe.skipIf(!url)("with a database", () => {
     vi.stubEnv("VISITOR_DAILY_QUESTIONS", "3");
     vi.stubEnv("TOTAL_DAILY_QUESTIONS", "5");
     vi.stubEnv("FORM_DAILY_MESSAGES", "2");
-    await query("TRUNCATE runs, usage, connections");
+    await query("TRUNCATE runs, usage, connections, llm_calls");
   });
 
   test("saves, updates and loads a run", async () => {
@@ -69,6 +70,15 @@ describe.skipIf(!url)("with a database", () => {
     expect(await takeMessage("a")).toBe(true);
     for (let i = 0; i < 3; i++) expect(await takeQuestion("form:a")).toBeNull();
     expect(await takeMessage("a")).toBe(true);
+  });
+
+  test("logs what an AI call used and cost", async () => {
+    vi.stubEnv("LLM_INPUT_PRICE", "0.5");
+    vi.stubEnv("LLM_OUTPUT_PRICE", "2");
+    await logCall({ task: "answer", model: "m", ok: true, inputTokens: 1000, outputTokens: 10, ms: 5 });
+    expect(await query("SELECT task, model, ok, input_tokens, output_tokens, cost::float8, ms FROM llm_calls")).toEqual([
+      { task: "answer", model: "m", ok: true, input_tokens: 1000, output_tokens: 10, cost: 0.00052, ms: 5 },
+    ]);
   });
 
   test("deletes runs older than 7 days", async () => {
