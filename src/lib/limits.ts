@@ -54,7 +54,7 @@ export async function takeQuestion(client: string): Promise<string | null> {
 }
 
 export async function takeMessage(connectionId: string): Promise<boolean> {
-  return !hasDatabase() || count(`form:${connectionId}`, limits().messages);
+  return !hasDatabase() || count(`messages:${connectionId}`, limits().messages);
 }
 
 export async function deleteOldData() {

@@ -65,6 +65,12 @@ describe.skipIf(!url)("with a database", () => {
     expect(await takeMessage("b")).toBe(true);
   });
 
+  test("counts a form's messages and questions separately", async () => {
+    expect(await takeMessage("a")).toBe(true);
+    for (let i = 0; i < 3; i++) expect(await takeQuestion("form:a")).toBeNull();
+    expect(await takeMessage("a")).toBe(true);
+  });
+
   test("deletes runs older than 7 days", async () => {
     const old = await createRun(me, exampleGraph, "Old", "support");
     const recent = await createRun(me, exampleGraph, "Recent", "support");
