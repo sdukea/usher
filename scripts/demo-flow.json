@@ -1,0 +1,44 @@
+{
+  "description": "I run a bakery. Send cake orders to Maria, complaints to me and everything else to Tom.",
+  "reply": {
+    "checks": [
+      {
+        "question": "Is the sender ordering a cake, such as asking for a design, flavor or delivery time?",
+        "destination": "Maria",
+        "urgent": false
+      },
+      {
+        "question": "Is the sender complaining about something, such as a bad taste, a wrong order or poor service?",
+        "destination": "Me",
+        "urgent": false
+      }
+    ],
+    "rest": "everything else to Tom",
+    "otherwise": "Tom",
+    "messages": [
+      "I would like to order a chocolate cake for my birthday next week.",
+      "The strawberry cake I received yesterday was sour and dry.",
+      "Can you tell me when the bakery opens on Sundays?",
+      "My friend wants to know if you do gluten-free options.",
+      "The icing on my wedding cake fell off before the ceremony started.",
+      "I need to cancel my order because I changed my mind."
+    ]
+  },
+  "answers": {
+    "Is the sender ordering a cake, such as asking for a design, flavor or delivery time?": {
+      "I would like to order a chocolate cake for my birthday next week.": "YES",
+      "The strawberry cake I received yesterday was sour and dry.": "NO",
+      "Can you tell me when the bakery opens on Sundays?": "NO",
+      "My friend wants to know if you do gluten-free options.": "NO",
+      "The icing on my wedding cake fell off before the ceremony started.": "NO",
+      "I need to cancel my order because I changed my mind.": "NO"
+    },
+    "Is the sender complaining about something, such as a bad taste, a wrong order or poor service?": {
+      "The strawberry cake I received yesterday was sour and dry.": "YES",
+      "Can you tell me when the bakery opens on Sundays?": "NO",
+      "My friend wants to know if you do gluten-free options.": "NO",
+      "The icing on my wedding cake fell off before the ceremony started.": "YES",
+      "I need to cancel my order because I changed my mind.": "NO"
+    }
+  }
+}
