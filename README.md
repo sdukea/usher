@@ -34,12 +34,29 @@ An usher looks at your ticket and shows you to the right seat. This does the sam
 
 ## Run it
 
-You need Node.js 22+ and a model. I use [Ollama](https://ollama.com) with `qwen3.5` (`ollama pull qwen3.5`, 7.6 GB), which is free and runs on your own computer.
+You need Node.js 22+. In a copy of this repo:
 
 ```bash
-git clone https://github.com/sdukea/usher.git
-cd usher
 npm install
+npm run demo
+```
+
+Then open http://localhost:3000. You don't need a key or a model: the demo replays answers I saved from `qwen3.5`, so it knows the sample messages and the bakery example but not your own messages. If port 3000 is busy, use `PORT=3001 npm run demo`.
+
+### A 5-minute tour
+
+1. Press **Sort all 8 messages**. Each message travels through the ready-made support flow and gets a label.
+2. Click any message to see its path.
+3. Press **Example**, then **Draw my flow**. The bakery sentence becomes two questions and three places, with 6 sample messages.
+4. Press **Sort all 6 messages**, then click "The icing on my wedding cake fell off before the ceremony started." It goes to **Me**, because it's a complaint.
+5. Scroll down and press **Run flow**. The same message now runs as a background job, and the log shows each saved step.
+6. In a second terminal, run `npm run costs` to see what each kind of AI call used.
+
+### Use your own messages
+
+For this you need a model. I use [Ollama](https://ollama.com) with `qwen3.5` (`ollama pull qwen3.5`, 7.6 GB), which is free and runs on your own computer. Copy the settings file:
+
+```bash
 cp .env.example .env.local
 ```
 
@@ -52,19 +69,26 @@ Fill in `.env.local`:
 | `LLM_MODEL` | `qwen3.5` | `openai/gpt-oss-20b` |
 | `LLM_REASONING_EFFORT` | `none` | `low` |
 
-I have run it with both. Then start two terminals:
+I have run it with both. Then start it with `npm run demo` again. It uses your model as soon as `LLM_BASE_URL` is set. The Inngest dashboard is at http://localhost:8288.
 
-```bash
-npm run dev
-```
-
-```bash
-npm run inngest
-```
-
-Open http://localhost:3000 and press **Run flow**. The Inngest dashboard is at http://localhost:8288.
+To see the app and Inngest in separate terminals, use `npm run dev` and `npm run inngest` instead.
 
 **In the editor:** drag from a green (YES) or red (NO) dot to the top of another box to connect them, and press Backspace to delete what you have selected.
+
+## Capstone concepts
+
+Usher is my capstone for the FlyRank AI internship. It uses six concepts from the program:
+
+| Concept | Where it lives |
+|---------|----------------|
+| API endpoints | `src/app/api/`, with checked input and status codes such as `202`, `400`, `404`, `409` and `429` |
+| Database | `src/lib/db.ts`, `src/lib/run-store.ts` and `src/lib/connection-store.ts` (Postgres) |
+| Background jobs | `src/inngest/run-workflow.ts` |
+| LLM integration | `src/lib/ask-model.ts` (checked answers) and `src/lib/call-log.ts` (cost log) |
+| Rate limits (swapped for logins) | `src/lib/limits.ts` |
+| Deployment (swapped for PDF or email reports) | https://use-usher.vercel.app |
+
+The reasons for the two swaps are in [My 10x Solution](<docs/My 10x Solution - Syon Duke Abraham.md>).
 
 ## Connect it to Slack
 
@@ -92,6 +116,7 @@ The request only checks the flow, saves the run and sends an event, so it answer
 |------|--------------|
 | `src/inngest/run-workflow.ts` | Walks the flow, one step per box |
 | `src/lib/ask-model.ts` | Calls the model and reads its YES or NO |
+| `src/lib/call-log.ts` | Saves what each AI call used |
 | `src/lib/draw-flow.ts` | Turns a description into a flow |
 | `src/lib/sort-inbox.ts` | Sorts a whole inbox, one question at a time |
 | `src/lib/saved-answers.json` | The AI's answers for the sample inboxes |
@@ -104,6 +129,7 @@ The request only checks the flow, saves the run and sends an event, so it answer
 | `src/lib/limits.ts` | Daily limits and clean-up for a public version |
 | `src/app/api/` | Draw a flow, sort an inbox, and start, read, list and retry runs, connect a flow, and receive form messages |
 | `src/components/` | The canvas, the boxes and the side panel |
+| `scripts/` | The demo and the cost table |
 
 A single run, as Inngest sees it:
 
@@ -128,6 +154,8 @@ A single run, as Inngest sees it:
 **The webhook address stays on the server.** Anyone who has it can post in the channel, so it is never sent back to the browser. Usher only posts to `hooks.slack.com`, and a customer's text is sent as plain text, so typing `<!channel>` can't alert everyone.
 
 **A share link holds the whole flow.** The flow is compressed into the part of the link after `#`, which browsers don't send to the server. So links never expire, need no database, and never include your messages. Opening one doesn't replace your own flow unless you choose to keep it. The cost is length: the ready-made flows make links of about 450 characters, and a very big flow has to be exported as a file.
+
+**Every AI call is logged, without the message.** The log keeps the time, the kind of call, the model, the tokens, how long it took and whether it failed. `npm run costs` adds it up by day, and shows dollars if you set your provider's prices in `.env.local`. If the log can't be written, the customer still gets their answer.
 
 ## When things go wrong
 
@@ -165,7 +193,7 @@ The limit is counted in one database statement, so requests sent at the same mom
 npm test
 ```
 
-131 tests with a fake model and a fake Slack, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, sorting an inbox, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), the contact form and Slack, and the privacy and limits above. `SAVE_ANSWERS=1 npm test -- save-answers` asks your model again and rewrites the saved answers. The 8 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
+137 tests with a fake model and a fake Slack, so they need neither Ollama nor Inngest. They cover the flow rules, drawing a flow from a description, sorting an inbox, every route through the example, answers that aren't YES or NO, which errors are retried, share links (including broken ones), the contact form and Slack, the cost log, and the privacy and limits above. `SAVE_ANSWERS=1 npm test -- save-answers` asks your model again and rewrites the saved answers. The 9 database tests are skipped unless `TEST_DATABASE_URL` points to a Postgres you don't mind emptying. GitHub runs all of them, the linter and a build on every push.
 
 ## Limitations
 
@@ -176,6 +204,7 @@ npm test
 - One connected flow per browser, and one Slack channel per flow. The message says who it is for but doesn't go to them directly.
 - The contact form has no spam filter beyond its daily limit.
 - If the connection drops just after Slack accepts a message, the retry can post it twice.
+- In the demo without a model, `npm run costs` shows estimated tokens, at 4 characters each. With a real model they come from the provider.
 - Visitors on the same network share one daily limit.
 - The browser asks for progress every 0.4 seconds, so a very fast step can finish before you see it say Running.
 - `npm audit` reports a problem in `adm-zip`, which the Inngest command-line tool uses while installing. It is a development tool and not part of the app.
